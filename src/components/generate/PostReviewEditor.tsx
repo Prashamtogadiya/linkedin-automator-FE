@@ -4,6 +4,10 @@ import React, { useState } from "react";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Separator } from "@/components/ui/separator";
 import { publishPost, schedulePost, type Post } from "@/lib/api";
 import {
   Send,
@@ -22,7 +26,9 @@ interface PostReviewEditorProps {
 }
 
 function minDateTime(): string {
-  return new Date(Date.now() + 60 * 1000).toISOString().slice(0, 16);
+  const d = new Date(Date.now() + 60 * 1000);
+  const off = d.getTimezoneOffset() * 60000;
+  return new Date(d.getTime() - off).toISOString().slice(0, 16);
 }
 
 export default function PostReviewEditor({ draft, onDone, onDiscard }: PostReviewEditorProps) {
@@ -62,56 +68,60 @@ export default function PostReviewEditor({ draft, onDone, onDiscard }: PostRevie
   };
 
   return (
-    <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] backdrop-blur-xl overflow-hidden">
-      <div className="flex items-center justify-between border-b border-white/[0.06] px-5 py-4">
+    <Card>
+      <CardHeader className="flex-row items-center justify-between space-y-0 border-b py-4">
         <div className="flex items-center gap-2">
-          <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-          <p className="text-sm font-semibold text-white">Review & edit before publishing</p>
+          <CheckCircle2 className="h-4 w-4 text-success" />
+          <p className="text-sm font-semibold text-foreground">Review &amp; edit before publishing</p>
         </div>
         <Badge variant="DRAFT">DRAFT</Badge>
-      </div>
+      </CardHeader>
 
-      <div className="p-5 space-y-4">
-        <div className="text-xs text-white/40 flex items-center gap-2">
-          <span className="text-white/60 font-medium truncate">{draft.topic}</span>
-          {draft.postType && <Badge variant="default">{draft.postType}</Badge>}
+      <CardContent className="space-y-4 pt-5">
+        <div className="flex items-center gap-2 text-sm">
+          <span className="truncate font-medium text-foreground">{draft.topic}</span>
+          {draft.postType && <Badge variant="primary">{draft.postType}</Badge>}
         </div>
+
+        <Separator />
 
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
-            <label className="text-xs font-medium text-white/50 uppercase tracking-wider">
-              Generated post — edit freely
-            </label>
-            <span className="text-[11px] text-white/30">{wordCount} words</span>
+            <Label htmlFor="content">Generated post — edit freely</Label>
+            <span className="text-xs text-muted-foreground">{wordCount} words</span>
           </div>
           <Textarea
+            id="content"
             value={content}
             onChange={(e) => setContent(e.target.value)}
-            className="min-h-[280px] font-normal"
+            className="min-h-[280px]"
             disabled={busy !== null}
           />
         </div>
 
         {error && (
-          <div className="flex items-start gap-2 rounded-xl bg-red-500/10 border border-red-500/20 p-3">
-            <AlertTriangle className="h-4 w-4 text-red-400 shrink-0 mt-0.5" />
-            <p className="text-xs text-red-300/90">{error}</p>
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-lg border border-destructive/20 bg-destructive/10 p-3"
+          >
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
+            <p className="text-xs text-destructive">{error}</p>
           </div>
         )}
 
         {scheduleMode && (
-          <div className="space-y-1.5 rounded-xl bg-white/[0.03] border border-white/[0.06] p-3">
-            <label className="text-xs font-medium text-white/50 flex items-center gap-1.5">
-              <Clock className="h-3 w-3" />
+          <div className="space-y-1.5 rounded-lg border bg-muted/40 p-3">
+            <Label htmlFor="schedule-at" className="flex items-center gap-1.5">
+              <Clock className="h-3.5 w-3.5" />
               Publish at
-            </label>
-            <input
+            </Label>
+            <Input
+              id="schedule-at"
               type="datetime-local"
               value={scheduledAt}
               min={minDateTime()}
               onChange={(e) => setScheduledAt(e.target.value)}
               disabled={busy !== null}
-              className="w-full rounded-lg bg-white/5 border border-white/10 text-white/80 text-sm px-3 py-2 focus:outline-none focus:border-violet-500/50 [color-scheme:dark]"
             />
           </div>
         )}
@@ -119,24 +129,15 @@ export default function PostReviewEditor({ draft, onDone, onDiscard }: PostRevie
         <div className="flex flex-wrap items-center gap-2 pt-1">
           {!scheduleMode ? (
             <>
-              <Button
-                onClick={handlePublish}
-                disabled={busy !== null || !content.trim()}
-                className="gap-2"
-              >
+              <Button onClick={handlePublish} disabled={busy !== null || !content.trim()}>
                 {busy === "publish" ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
                   <Send className="h-4 w-4" />
                 )}
-                Publish Now
+                Publish now
               </Button>
-              <Button
-                variant="secondary"
-                onClick={() => setScheduleMode(true)}
-                disabled={busy !== null}
-                className="gap-2"
-              >
+              <Button variant="outline" onClick={() => setScheduleMode(true)} disabled={busy !== null}>
                 <CalendarClock className="h-4 w-4" />
                 Schedule
               </Button>
@@ -146,20 +147,15 @@ export default function PostReviewEditor({ draft, onDone, onDiscard }: PostRevie
               <Button
                 onClick={handleSchedule}
                 disabled={busy !== null || !scheduledAt || !content.trim()}
-                className="gap-2"
               >
                 {busy === "schedule" ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
                   <CalendarClock className="h-4 w-4" />
                 )}
-                Confirm Schedule
+                Confirm schedule
               </Button>
-              <Button
-                variant="ghost"
-                onClick={() => setScheduleMode(false)}
-                disabled={busy !== null}
-              >
+              <Button variant="ghost" onClick={() => setScheduleMode(false)} disabled={busy !== null}>
                 Back
               </Button>
             </>
@@ -169,14 +165,14 @@ export default function PostReviewEditor({ draft, onDone, onDiscard }: PostRevie
             variant="ghost"
             onClick={onDiscard}
             disabled={busy !== null}
-            className="gap-2 ml-auto text-white/40"
+            className="ml-auto text-muted-foreground"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             Discard
           </Button>
         </div>
-      </div>
-    </div>
+      </CardContent>
+    </Card>
   );
 }
 

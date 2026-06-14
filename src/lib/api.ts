@@ -1,4 +1,4 @@
-import axios from "axios";
+import axios, { AxiosError, InternalAxiosRequestConfig } from "axios";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
 
@@ -7,8 +7,62 @@ export const api = axios.create({
   withCredentials: true,
 });
 
+// ---------------------------------------------------------------------------
+// Auto-refresh interceptor
+// On 401, attempt a single token refresh then retry the original request.
+// Ensures all in-flight 401s share a single refresh call (no stampede).
+// ---------------------------------------------------------------------------
+let refreshInFlight: Promise<void> | null = null;
+
+api.interceptors.response.use(
+  (response) => response,
+  async (error: AxiosError) => {
+    const original = error.config as InternalAxiosRequestConfig & { _retry?: boolean };
+
+    const isAuthEndpoint =
+      original?.url?.includes("/auth/refresh") ||
+      original?.url?.includes("/auth/login");
+
+    if (error.response?.status === 401 && !original?._retry && !isAuthEndpoint) {
+      original._retry = true;
+
+      if (!refreshInFlight) {
+        refreshInFlight = api
+          .post("/auth/refresh")
+          .then(() => {
+            refreshInFlight = null;
+          })
+          .catch((err) => {
+            refreshInFlight = null;
+            throw err;
+          });
+      }
+
+      try {
+        await refreshInFlight;
+        return api(original);
+      } catch {
+        return Promise.reject(error);
+      }
+    }
+
+    return Promise.reject(error);
+  }
+);
+
+// ---------------------------------------------------------------------------
+// Shared types
+// ---------------------------------------------------------------------------
 export type PostStatus = "PUBLISHED" | "DRAFT" | "FAILED" | "SCHEDULED";
 export type GenerateMode = "quick" | "detailed";
+
+export interface UserInfo {
+  userId: string;
+  email: string;
+  name: string;
+  linkedinUserId: string | null;
+  hasLinkedIn: boolean;
+}
 
 export interface RawPost {
   _id: string;
@@ -68,9 +122,40 @@ export function normalisePost(raw: RawPost): Post {
   };
 }
 
-// --- Auth ---
-export async function fetchMe(): Promise<{ linkedinUserId: string }> {
-  const res = await api.get<ApiEnvelope<{ linkedinUserId: string }>>("/auth/me");
+// ---------------------------------------------------------------------------
+// Auth API
+// ---------------------------------------------------------------------------
+
+/** Returns the URL for initiating LinkedIn account linking. */
+export function getLinkedInConnectUrl(): string {
+  return `${API_URL}/auth/linkedin/connect`;
+}
+
+export async function fetchMe(): Promise<UserInfo> {
+  const res = await api.get<ApiEnvelope<UserInfo>>("/auth/me");
+  return res.data.data;
+}
+
+export async function login(email: string, password: string): Promise<UserInfo> {
+  const res = await api.post<ApiEnvelope<UserInfo>>("/auth/login", { email, password });
+  return res.data.data;
+}
+
+export async function register(
+  email: string,
+  name: string,
+  password: string,
+  registerSecret: string
+): Promise<void> {
+  await api.post(
+    "/auth/register",
+    { email, name, password },
+    { headers: { "x-register-secret": registerSecret } }
+  );
+}
+
+export async function refreshAuth(): Promise<UserInfo> {
+  const res = await api.post<ApiEnvelope<UserInfo>>("/auth/refresh");
   return res.data.data;
 }
 
@@ -78,7 +163,9 @@ export async function logout(): Promise<void> {
   await api.post("/auth/logout");
 }
 
-// --- Trending ---
+// ---------------------------------------------------------------------------
+// Trending
+// ---------------------------------------------------------------------------
 export async function fetchTrending(force = false): Promise<TrendingTopic[]> {
   const res = await api.get<ApiEnvelope<TrendingTopic[]>>(
     `/agent/trending${force ? "?refresh=true" : ""}`
@@ -86,7 +173,9 @@ export async function fetchTrending(force = false): Promise<TrendingTopic[]> {
   return res.data.data;
 }
 
-// --- Generate / publish / schedule ---
+// ---------------------------------------------------------------------------
+// Generate / publish / schedule
+// ---------------------------------------------------------------------------
 export interface GenerateBody {
   mode: GenerateMode;
   topic: string;
@@ -136,7 +225,9 @@ export async function cancelSchedule(postId: string): Promise<Post> {
   return normalisePost(res.data.data);
 }
 
-// --- Lists ---
+// ---------------------------------------------------------------------------
+// Lists
+// ---------------------------------------------------------------------------
 export async function fetchHistory(status?: PostStatus): Promise<Post[]> {
   const res = await api.get<ApiEnvelope<RawPost[]>>(
     `/agent/history${status ? `?status=${status}` : ""}`

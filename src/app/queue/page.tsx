@@ -2,45 +2,68 @@
 
 import React from "react";
 import Link from "next/link";
+import { toast } from "sonner";
 import { usePosts } from "@/hooks/usePosts";
 import PostTable from "@/components/posts/PostTable";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { CalendarClock, Sparkles } from "lucide-react";
 
 export default function QueuePage() {
   const { posts, loading, cancel, reschedule, publishNow } = usePosts("queue");
 
+  function withToast<A extends unknown[]>(
+    fn: (...args: A) => Promise<void>,
+    success: string
+  ) {
+    return async (...args: A) => {
+      try {
+        await fn(...args);
+        toast.success(success);
+      } catch (e) {
+        toast.error("Action failed", { description: messageOf(e) });
+      }
+    };
+  }
+
   return (
     <div className="space-y-6">
-      <header className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-white flex items-center gap-2">
-            <CalendarClock className="h-6 w-6 text-blue-400" />
-            Scheduled Queue
-          </h1>
-          <p className="text-sm text-white/40 mt-1">
-            Posts waiting to publish. Reschedule, publish early, or cancel.
-          </p>
-        </div>
-        <Link href="/generate">
-          <Button variant="secondary" className="gap-2">
-            <Sparkles className="h-4 w-4" />
-            Generate
+      <PageHeader
+        title="Scheduled queue"
+        description="Posts waiting to publish. Reschedule, publish early, or cancel."
+        icon={<CalendarClock className="h-5 w-5" />}
+        actions={
+          <Button asChild variant="outline">
+            <Link href="/generate">
+              <Sparkles className="h-4 w-4" />
+              Generate
+            </Link>
           </Button>
-        </Link>
-      </header>
+        }
+      />
 
-      <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] backdrop-blur-xl p-5">
-        <PostTable
-          posts={posts}
-          loading={loading}
-          variant="queue"
-          onCancel={cancel}
-          onReschedule={reschedule}
-          onPublishNow={publishNow}
-          emptyHint="No scheduled posts. Schedule one from the Generate page."
-        />
-      </div>
+      <Card>
+        <CardContent className="p-4 sm:p-5">
+          <PostTable
+            posts={posts}
+            loading={loading}
+            variant="queue"
+            onCancel={withToast(cancel, "Schedule cancelled")}
+            onReschedule={withToast(reschedule, "Post rescheduled")}
+            onPublishNow={withToast(publishNow, "Published to LinkedIn")}
+            emptyHint="No scheduled posts. Schedule one from the Generate page."
+          />
+        </CardContent>
+      </Card>
     </div>
   );
+}
+
+function messageOf(e: unknown): string | undefined {
+  if (typeof e === "object" && e !== null && "response" in e) {
+    const resp = (e as { response?: { data?: { message?: string; error?: string } } }).response;
+    return resp?.data?.error || resp?.data?.message;
+  }
+  return e instanceof Error ? e.message : undefined;
 }

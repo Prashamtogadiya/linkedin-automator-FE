@@ -3,6 +3,9 @@
 import React, { useState } from "react";
 import type { Post } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 import RescheduleDialog from "./RescheduleDialog";
 import {
   ChevronDown,
@@ -71,20 +74,21 @@ export default function PostTable({
 
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center py-16 gap-3">
-        <Loader2 className="h-8 w-8 text-violet-400 animate-spin" />
-        <p className="text-sm text-white/30">Loading…</p>
+      <div className="space-y-2">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <Skeleton key={i} className="h-14 w-full rounded-lg" />
+        ))}
       </div>
     );
   }
 
   if (posts.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center py-16 gap-4">
-        <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-white/5 border border-white/10">
-          <Inbox className="h-8 w-8 text-white/20" />
+      <div className="flex flex-col items-center justify-center gap-4 py-14">
+        <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-muted">
+          <Inbox className="h-7 w-7 text-muted-foreground" />
         </div>
-        <p className="text-sm text-white/40">{emptyHint ?? "Nothing here yet."}</p>
+        <p className="text-sm text-muted-foreground">{emptyHint ?? "Nothing here yet."}</p>
       </div>
     );
   }
@@ -95,54 +99,51 @@ export default function PostTable({
         const isOpen = expanded === post.id;
         const busy = busyId === post.id;
         return (
-          <div
-            key={post.id}
-            className="rounded-xl border border-white/[0.06] bg-white/[0.02] overflow-hidden"
-          >
+          <div key={post.id} className="overflow-hidden rounded-lg border bg-card">
             <div className="flex items-center gap-3 p-3">
               <button
                 onClick={() => setExpanded(isOpen ? null : post.id)}
-                className="flex-1 flex items-center gap-3 text-left min-w-0"
+                className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                aria-expanded={isOpen}
               >
                 <ChevronDown
-                  className={`h-4 w-4 text-white/30 shrink-0 transition-transform ${
-                    isOpen ? "rotate-180" : ""
-                  }`}
+                  className={cn(
+                    "h-4 w-4 shrink-0 text-muted-foreground transition-transform",
+                    isOpen && "rotate-180"
+                  )}
                 />
-                <span className="font-medium text-white/90 truncate">{post.topic}</span>
+                <span className="truncate font-medium text-foreground">{post.topic}</span>
               </button>
 
-              <div className="flex items-center gap-2 shrink-0">
-                <div className="flex flex-col items-end">
-                  <Badge variant={badgeVariant(post.status)}>{post.status}</Badge>
-                  {post.status === "SCHEDULED" && post.scheduledAt && (
-                    <span className="text-[10px] text-blue-300/60 flex items-center gap-1 mt-1">
-                      <Clock className="h-2.5 w-2.5" />
-                      {fmt(post.scheduledAt)}
-                    </span>
-                  )}
-                </div>
+              <div className="flex shrink-0 flex-col items-end gap-1">
+                <Badge variant={badgeVariant(post.status)}>{post.status}</Badge>
+                {post.status === "SCHEDULED" && post.scheduledAt && (
+                  <span className="flex items-center gap-1 text-[10px] text-info">
+                    <Clock className="h-2.5 w-2.5" />
+                    {fmt(post.scheduledAt)}
+                  </span>
+                )}
               </div>
             </div>
 
             {isOpen && (
-              <div className="border-t border-white/[0.06] p-4 space-y-3">
+              <div className="space-y-3 border-t p-4">
                 {post.content ? (
-                  <p className="text-sm text-white/70 whitespace-pre-wrap leading-relaxed">
+                  <p className="whitespace-pre-wrap text-sm leading-relaxed text-foreground/80">
                     {post.content}
                   </p>
                 ) : (
-                  <p className="text-xs text-white/30 italic">No content.</p>
+                  <p className="text-xs italic text-muted-foreground">No content.</p>
                 )}
 
                 {post.status === "FAILED" && post.errorMessage && (
-                  <div className="flex items-start gap-2 rounded-lg bg-red-500/10 border border-red-500/20 p-2.5">
-                    <AlertTriangle className="h-3.5 w-3.5 text-red-400 shrink-0 mt-0.5" />
-                    <p className="text-xs text-red-300/80">{post.errorMessage}</p>
+                  <div className="flex items-start gap-2 rounded-lg border border-destructive/20 bg-destructive/10 p-2.5">
+                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-destructive" />
+                    <p className="text-xs text-destructive">{post.errorMessage}</p>
                   </div>
                 )}
 
-                <div className="flex flex-wrap items-center gap-3 text-xs text-white/30">
+                <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
                   <span>Created {fmt(post.createdAt)}</span>
                   {post.linkedinPostId && (
                     <span className="font-mono">LinkedIn: {post.linkedinPostId}</span>
@@ -154,29 +155,38 @@ export default function PostTable({
                   {variant === "queue" && (
                     <>
                       {onPublishNow && (
-                        <ActionBtn
-                          icon={busy ? "spin" : Send}
-                          label="Publish now"
+                        <Button
+                          variant="outline"
+                          size="sm"
                           disabled={busy}
                           onClick={() => runAction(post.id, () => onPublishNow(post.id))}
-                        />
+                        >
+                          {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+                          Publish now
+                        </Button>
                       )}
                       {onReschedule && (
-                        <ActionBtn
-                          icon={CalendarClock}
-                          label="Reschedule"
+                        <Button
+                          variant="outline"
+                          size="sm"
                           disabled={busy}
                           onClick={() => setRescheduleId(post.id)}
-                        />
+                        >
+                          <CalendarClock className="h-3.5 w-3.5" />
+                          Reschedule
+                        </Button>
                       )}
                       {onCancel && (
-                        <ActionBtn
-                          icon={X}
-                          label="Cancel"
-                          danger
+                        <Button
+                          variant="ghost"
+                          size="sm"
                           disabled={busy}
+                          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                           onClick={() => runAction(post.id, () => onCancel(post.id))}
-                        />
+                        >
+                          <X className="h-3.5 w-3.5" />
+                          Cancel
+                        </Button>
                       )}
                     </>
                   )}
@@ -184,12 +194,15 @@ export default function PostTable({
                   {variant === "history" &&
                     (post.status === "DRAFT" || post.status === "FAILED") &&
                     onPublishNow && (
-                      <ActionBtn
-                        icon={busy ? "spin" : Send}
-                        label={post.status === "FAILED" ? "Retry publish" : "Publish now"}
+                      <Button
+                        variant="outline"
+                        size="sm"
                         disabled={busy}
                         onClick={() => runAction(post.id, () => onPublishNow(post.id))}
-                      />
+                      >
+                        {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+                        {post.status === "FAILED" ? "Retry publish" : "Publish now"}
+                      </Button>
                     )}
                 </div>
               </div>
@@ -206,38 +219,5 @@ export default function PostTable({
         />
       )}
     </div>
-  );
-}
-
-function ActionBtn({
-  icon: Icon,
-  label,
-  onClick,
-  disabled,
-  danger,
-}: {
-  icon: React.ElementType | "spin";
-  label: string;
-  onClick: () => void;
-  disabled?: boolean;
-  danger?: boolean;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs transition-colors disabled:opacity-50 ${
-        danger
-          ? "border-red-500/20 text-red-400/80 hover:bg-red-500/10 hover:text-red-300"
-          : "border-white/10 text-white/60 hover:bg-white/5 hover:text-white"
-      }`}
-    >
-      {Icon === "spin" ? (
-        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-      ) : (
-        <Icon className="h-3.5 w-3.5" />
-      )}
-      {label}
-    </button>
   );
 }

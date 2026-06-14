@@ -2,10 +2,13 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { toast } from "sonner";
 import TrendingTopics from "@/components/generate/TrendingTopics";
 import GenerateForm from "@/components/generate/GenerateForm";
 import PostReviewEditor from "@/components/generate/PostReviewEditor";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { generateDraft, type GenerateBody, type Post } from "@/lib/api";
 import { Sparkles, CheckCircle2, AlertTriangle, Plus, ArrowRight } from "lucide-react";
 
@@ -26,7 +29,9 @@ export default function GeneratePage() {
       const post = await generateDraft(body);
       setDraft(post);
     } catch (e) {
-      setError(extractError(e));
+      const msg = extractError(e);
+      setError(msg);
+      toast.error("Generation failed", { description: msg });
     } finally {
       setGenerating(false);
     }
@@ -41,40 +46,42 @@ export default function GeneratePage() {
 
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="text-2xl font-bold text-white flex items-center gap-2">
-          <Sparkles className="h-6 w-6 text-violet-400" />
-          Generate a Post
-        </h1>
-        <p className="text-sm text-white/40 mt-1">
-          Research, write, critique, and humanize — then review before publishing.
-        </p>
-      </header>
+      <PageHeader
+        title="Generate a post"
+        description="Research, write, critique, and humanize — then review before publishing."
+        icon={<Sparkles className="h-5 w-5" />}
+      />
 
       {done ? (
-        <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/[0.06] p-8 text-center">
-          <CheckCircle2 className="h-10 w-10 text-emerald-400 mx-auto mb-3" />
-          <p className="text-lg font-semibold text-white">
-            {done.action === "published" ? "Published to LinkedIn" : "Post scheduled"}
-          </p>
-          <p className="text-sm text-white/40 mt-1">
-            {done.action === "published"
-              ? "Your post is live on your LinkedIn profile."
-              : "It will publish automatically at the scheduled time."}
-          </p>
-          <div className="flex items-center justify-center gap-2 mt-5">
-            <Button onClick={reset} className="gap-2">
-              <Plus className="h-4 w-4" />
-              Generate another
-            </Button>
-            <Link href={done.action === "scheduled" ? "/queue" : "/history"}>
-              <Button variant="secondary" className="gap-2">
-                {done.action === "scheduled" ? "View queue" : "View history"}
-                <ArrowRight className="h-4 w-4" />
+        <Card>
+          <CardContent className="flex flex-col items-center justify-center gap-3 py-12 text-center">
+            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-success/10">
+              <CheckCircle2 className="h-7 w-7 text-success" />
+            </div>
+            <div>
+              <p className="text-lg font-semibold text-foreground">
+                {done.action === "published" ? "Published to LinkedIn" : "Post scheduled"}
+              </p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {done.action === "published"
+                  ? "Your post is live on your LinkedIn profile."
+                  : "It will publish automatically at the scheduled time."}
+              </p>
+            </div>
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+              <Button onClick={reset}>
+                <Plus className="h-4 w-4" />
+                Generate another
               </Button>
-            </Link>
-          </div>
-        </div>
+              <Button asChild variant="outline">
+                <Link href={done.action === "scheduled" ? "/queue" : "/history"}>
+                  {done.action === "scheduled" ? "View queue" : "View history"}
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
       ) : draft ? (
         <PostReviewEditor
           draft={draft}
@@ -85,12 +92,15 @@ export default function GeneratePage() {
           onDiscard={reset}
         />
       ) : (
-        <>
+        <div className="space-y-6">
           <TrendingTopics onPick={setTopic} />
           {error && (
-            <div className="flex items-start gap-2 rounded-xl bg-red-500/10 border border-red-500/20 p-3">
-              <AlertTriangle className="h-4 w-4 text-red-400 shrink-0 mt-0.5" />
-              <p className="text-sm text-red-300/90">{error}</p>
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-lg border border-destructive/20 bg-destructive/10 p-3"
+            >
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
+              <p className="text-sm text-destructive">{error}</p>
             </div>
           )}
           <GenerateForm
@@ -99,7 +109,7 @@ export default function GeneratePage() {
             generating={generating}
             onGenerate={handleGenerate}
           />
-        </>
+        </div>
       )}
     </div>
   );

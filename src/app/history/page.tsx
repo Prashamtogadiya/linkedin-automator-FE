@@ -2,10 +2,13 @@
 
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
+import { toast } from "sonner";
 import { usePosts } from "@/hooks/usePosts";
 import PostTable from "@/components/posts/PostTable";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { Card, CardContent } from "@/components/ui/card";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { History, Sparkles } from "lucide-react";
 import type { PostStatus } from "@/lib/api";
 
@@ -26,51 +29,56 @@ export default function HistoryPage() {
     [posts, filter]
   );
 
+  const handlePublish = async (id: string) => {
+    try {
+      await publishNow(id);
+      toast.success("Published to LinkedIn");
+    } catch (e) {
+      const resp =
+        typeof e === "object" && e !== null && "response" in e
+          ? (e as { response?: { data?: { message?: string; error?: string } } }).response
+          : undefined;
+      toast.error("Publish failed", { description: resp?.data?.error || resp?.data?.message });
+    }
+  };
+
   return (
     <div className="space-y-6">
-      <header className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-white flex items-center gap-2">
-            <History className="h-6 w-6 text-violet-400" />
-            History
-          </h1>
-          <p className="text-sm text-white/40 mt-1">Every post you&apos;ve generated.</p>
-        </div>
-        <Link href="/generate">
-          <Button variant="secondary" className="gap-2">
-            <Sparkles className="h-4 w-4" />
-            Generate
+      <PageHeader
+        title="History"
+        description="Every post you've generated."
+        icon={<History className="h-5 w-5" />}
+        actions={
+          <Button asChild variant="outline">
+            <Link href="/generate">
+              <Sparkles className="h-4 w-4" />
+              Generate
+            </Link>
           </Button>
-        </Link>
-      </header>
+        }
+      />
 
-      {/* Filters */}
-      <div className="flex flex-wrap gap-2">
-        {FILTERS.map((f) => (
-          <button
-            key={f.value}
-            onClick={() => setFilter(f.value)}
-            className={cn(
-              "rounded-full px-3 py-1.5 text-xs border transition-colors",
-              filter === f.value
-                ? "bg-violet-500/20 border-violet-500/40 text-violet-200"
-                : "bg-white/5 border-white/10 text-white/50 hover:text-white/80"
-            )}
-          >
-            {f.label}
-          </button>
-        ))}
-      </div>
+      <Tabs value={filter} onValueChange={(v) => setFilter(v as PostStatus | "ALL")}>
+        <TabsList className="flex-wrap">
+          {FILTERS.map((f) => (
+            <TabsTrigger key={f.value} value={f.value}>
+              {f.label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
 
-      <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] backdrop-blur-xl p-5">
-        <PostTable
-          posts={filtered}
-          loading={loading}
-          variant="history"
-          onPublishNow={publishNow}
-          emptyHint="No posts in this view."
-        />
-      </div>
+      <Card>
+        <CardContent className="p-4 sm:p-5">
+          <PostTable
+            posts={filtered}
+            loading={loading}
+            variant="history"
+            onPublishNow={handlePublish}
+            emptyHint="No posts in this view."
+          />
+        </CardContent>
+      </Card>
     </div>
   );
 }
