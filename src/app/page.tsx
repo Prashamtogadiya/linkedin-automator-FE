@@ -4,10 +4,9 @@ import React from "react";
 import Link from "next/link";
 import { usePosts } from "@/hooks/usePosts";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/layout/PageHeader";
-import PostTable from "@/components/posts/PostTable";
 import {
   LayoutDashboard,
   Sparkles,
@@ -15,16 +14,14 @@ import {
   CheckCircle2,
   FileText,
   AlertTriangle,
-  ArrowRight,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { PostStatus } from "@/lib/api";
 
 export default function DashboardPage() {
-  const { posts, loading, publishNow } = usePosts("all");
+  const { posts, loading } = usePosts("all");
 
   const count = (s: PostStatus) => posts.filter((p) => p.status === s).length;
-  const recent = posts.slice(0, 5);
 
   const stats = [
     { label: "Total posts", value: posts.length, icon: FileText, tone: "text-foreground", bg: "bg-muted" },
@@ -68,27 +65,6 @@ export default function DashboardPage() {
         ))}
       </div>
 
-      {/* Recent activity */}
-      <Card>
-        <CardHeader className="flex-row items-center justify-between space-y-0">
-          <CardTitle className="text-base">Recent activity</CardTitle>
-          <Button asChild variant="link" size="sm" className="h-auto p-0">
-            <Link href="/history">
-              View all
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </Button>
-        </CardHeader>
-        <CardContent>
-          <PostTable
-            posts={recent}
-            loading={loading}
-            variant="history"
-            onPublishNow={publishNow}
-            emptyHint="No posts yet — generate your first one."
-          />
-        </CardContent>
-      </Card>
     </div>
   );
 }

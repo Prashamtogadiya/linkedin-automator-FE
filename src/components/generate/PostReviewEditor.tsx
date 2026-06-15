@@ -17,6 +17,7 @@ import {
   CheckCircle2,
   AlertTriangle,
   Clock,
+  Hash,
 } from "lucide-react";
 
 interface PostReviewEditorProps {
@@ -31,8 +32,16 @@ function minDateTime(): string {
   return new Date(d.getTime() - off).toISOString().slice(0, 16);
 }
 
+function buildFinalContent(content: string, hashtagsText: string): string {
+  const tags = hashtagsText.trim();
+  return tags ? `${content}\n\n${tags}` : content;
+}
+
 export default function PostReviewEditor({ draft, onDone, onDiscard }: PostReviewEditorProps) {
   const [content, setContent] = useState(draft.content);
+  const [hashtagsText, setHashtagsText] = useState(
+    draft.hashtags && draft.hashtags.length > 0 ? draft.hashtags.join(" ") : ""
+  );
   const [scheduleMode, setScheduleMode] = useState(false);
   const [scheduledAt, setScheduledAt] = useState("");
   const [busy, setBusy] = useState<"publish" | "schedule" | null>(null);
@@ -44,7 +53,7 @@ export default function PostReviewEditor({ draft, onDone, onDiscard }: PostRevie
     setError(null);
     setBusy("publish");
     try {
-      await publishPost(draft.id, content);
+      await publishPost(draft.id, buildFinalContent(content, hashtagsText));
       onDone("published");
     } catch (e) {
       setError(extractError(e));
@@ -58,7 +67,7 @@ export default function PostReviewEditor({ draft, onDone, onDiscard }: PostRevie
     setError(null);
     setBusy("schedule");
     try {
-      await schedulePost(draft.id, new Date(scheduledAt).toISOString(), content);
+      await schedulePost(draft.id, new Date(scheduledAt).toISOString(), buildFinalContent(content, hashtagsText));
       onDone("scheduled");
     } catch (e) {
       setError(extractError(e));
@@ -97,14 +106,28 @@ export default function PostReviewEditor({ draft, onDone, onDiscard }: PostRevie
             className="min-h-[280px]"
             disabled={busy !== null}
           />
-          {draft.hashtags && draft.hashtags.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 pt-1">
-              {draft.hashtags.map((tag) => (
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="hashtags" className="flex items-center gap-1.5">
+            <Hash className="h-3.5 w-3.5" />
+            Hashtags — edit freely
+          </Label>
+          <Input
+            id="hashtags"
+            value={hashtagsText}
+            onChange={(e) => setHashtagsText(e.target.value)}
+            placeholder="#softwaredevelopment #programming #typescript"
+            disabled={busy !== null}
+          />
+          {hashtagsText.trim() && (
+            <div className="flex flex-wrap gap-1.5 pt-0.5">
+              {hashtagsText.trim().split(/\s+/).map((tag) => (
                 <span
                   key={tag}
                   className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary"
                 >
-                  {tag}
+                  {tag.startsWith("#") ? tag : `#${tag}`}
                 </span>
               ))}
             </div>
