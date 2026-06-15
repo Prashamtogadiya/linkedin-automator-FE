@@ -71,6 +71,7 @@ export interface RawPost {
   postType?: string;
   brief?: string;
   content?: string;
+  hashtags?: string[];
   status: PostStatus;
   scheduledAt?: string;
   linkedinPostId?: string;
@@ -86,6 +87,7 @@ export interface Post {
   postType?: string;
   brief?: string;
   content: string;
+  hashtags: string[];
   status: PostStatus;
   scheduledAt: string | null;
   linkedinPostId: string | null;
@@ -113,6 +115,7 @@ export function normalisePost(raw: RawPost): Post {
     postType: raw.postType,
     brief: raw.brief,
     content: raw.content ?? "",
+    hashtags: raw.hashtags ?? [],
     status: raw.status,
     scheduledAt: raw.scheduledAt ?? null,
     linkedinPostId: raw.linkedinPostId ?? null,
@@ -223,6 +226,10 @@ export async function updatePost(
 export async function cancelSchedule(postId: string): Promise<Post> {
   const res = await api.delete<ApiEnvelope<RawPost>>(`/agent/${postId}/cancel`);
   return normalisePost(res.data.data);
+}
+
+export async function deletePost(postId: string): Promise<void> {
+  await api.delete(`/agent/${postId}`);
 }
 
 // ---------------------------------------------------------------------------

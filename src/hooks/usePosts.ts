@@ -7,6 +7,8 @@ import {
   cancelSchedule,
   reschedulePost,
   publishPost,
+  schedulePost,
+  deletePost,
   type Post,
 } from "@/lib/api";
 
@@ -16,7 +18,9 @@ interface UsePostsReturn {
   refresh: () => Promise<void>;
   cancel: (postId: string) => Promise<void>;
   reschedule: (postId: string, scheduledAt: string) => Promise<void>;
+  scheduleDraft: (postId: string, scheduledAt: string) => Promise<void>;
   publishNow: (postId: string) => Promise<void>;
+  deleteDraft: (postId: string) => Promise<void>;
 }
 
 /**
@@ -55,9 +59,25 @@ export function usePosts(mode: "all" | "queue" = "all"): UsePostsReturn {
     [refresh]
   );
 
+  const scheduleDraft = useCallback(
+    async (postId: string, scheduledAt: string) => {
+      await schedulePost(postId, scheduledAt);
+      await refresh();
+    },
+    [refresh]
+  );
+
   const publishNow = useCallback(
     async (postId: string) => {
       await publishPost(postId);
+      await refresh();
+    },
+    [refresh]
+  );
+
+  const deleteDraft = useCallback(
+    async (postId: string) => {
+      await deletePost(postId);
       await refresh();
     },
     [refresh]
@@ -67,5 +87,5 @@ export function usePosts(mode: "all" | "queue" = "all"): UsePostsReturn {
     refresh();
   }, [refresh]);
 
-  return { posts, loading, refresh, cancel, reschedule, publishNow };
+  return { posts, loading, refresh, cancel, reschedule, scheduleDraft, publishNow, deleteDraft };
 }

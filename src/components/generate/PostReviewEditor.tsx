@@ -97,6 +97,18 @@ export default function PostReviewEditor({ draft, onDone, onDiscard }: PostRevie
             className="min-h-[280px]"
             disabled={busy !== null}
           />
+          {draft.hashtags && draft.hashtags.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 pt-1">
+              {draft.hashtags.map((tag) => (
+                <span
+                  key={tag}
+                  className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary"
+                >
+                  {tag}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
 
         {error && (

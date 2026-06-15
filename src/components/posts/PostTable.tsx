@@ -16,6 +16,7 @@ import {
   Inbox,
   Loader2,
   AlertTriangle,
+  Trash2,
 } from "lucide-react";
 
 interface PostTableProps {
@@ -24,7 +25,9 @@ interface PostTableProps {
   variant: "history" | "queue";
   onCancel?: (postId: string) => Promise<void>;
   onReschedule?: (postId: string, iso: string) => Promise<void>;
+  onSchedule?: (postId: string, iso: string) => Promise<void>;
   onPublishNow?: (postId: string) => Promise<void>;
+  onDelete?: (postId: string) => Promise<void>;
   emptyHint?: string;
 }
 
@@ -54,14 +57,18 @@ export default function PostTable({
   variant,
   onCancel,
   onReschedule,
+  onSchedule,
   onPublishNow,
+  onDelete,
   emptyHint,
 }: PostTableProps) {
   const [expanded, setExpanded] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [rescheduleId, setRescheduleId] = useState<string | null>(null);
+  const [scheduleId, setScheduleId] = useState<string | null>(null);
 
   const rescheduleTarget = posts.find((p) => p.id === rescheduleId) ?? null;
+  const scheduleTarget = posts.find((p) => p.id === scheduleId) ?? null;
 
   const runAction = async (id: string, fn: () => Promise<void>) => {
     setBusyId(id);
@@ -136,6 +143,19 @@ export default function PostTable({
                   <p className="text-xs italic text-muted-foreground">No content.</p>
                 )}
 
+                {post.hashtags && post.hashtags.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {post.hashtags.map((tag) => (
+                      <span
+                        key={tag}
+                        className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary"
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
                 {post.status === "FAILED" && post.errorMessage && (
                   <div className="flex items-start gap-2 rounded-lg border border-destructive/20 bg-destructive/10 p-2.5">
                     <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-destructive" />
@@ -191,19 +211,44 @@ export default function PostTable({
                     </>
                   )}
 
-                  {variant === "history" &&
-                    (post.status === "DRAFT" || post.status === "FAILED") &&
-                    onPublishNow && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={busy}
-                        onClick={() => runAction(post.id, () => onPublishNow(post.id))}
-                      >
-                        {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
-                        {post.status === "FAILED" ? "Retry publish" : "Publish now"}
-                      </Button>
-                    )}
+                  {variant === "history" && (
+                    <>
+                      {(post.status === "DRAFT" || post.status === "FAILED") && onPublishNow && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={busy}
+                          onClick={() => runAction(post.id, () => onPublishNow(post.id))}
+                        >
+                          {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+                          {post.status === "FAILED" ? "Retry publish" : "Publish now"}
+                        </Button>
+                      )}
+                      {post.status === "DRAFT" && onSchedule && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={busy}
+                          onClick={() => setScheduleId(post.id)}
+                        >
+                          <CalendarClock className="h-3.5 w-3.5" />
+                          Schedule
+                        </Button>
+                      )}
+                      {(post.status === "DRAFT" || post.status === "FAILED") && onDelete && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={busy}
+                          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                          onClick={() => runAction(post.id, () => onDelete(post.id))}
+                        >
+                          {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+                          Delete
+                        </Button>
+                      )}
+                    </>
+                  )}
                 </div>
               </div>
             )}
@@ -216,6 +261,16 @@ export default function PostTable({
           current={rescheduleTarget.scheduledAt}
           onConfirm={(iso) => onReschedule(rescheduleTarget.id, iso)}
           onClose={() => setRescheduleId(null)}
+        />
+      )}
+
+      {scheduleTarget && onSchedule && (
+        <RescheduleDialog
+          current={null}
+          title="Schedule post"
+          description="Pick a date and time to publish this draft."
+          onConfirm={(iso) => onSchedule(scheduleTarget.id, iso)}
+          onClose={() => setScheduleId(null)}
         />
       )}
     </div>

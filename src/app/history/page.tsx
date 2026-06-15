@@ -21,7 +21,7 @@ const FILTERS: { label: string; value: PostStatus | "ALL" }[] = [
 ];
 
 export default function HistoryPage() {
-  const { posts, loading, publishNow } = usePosts("all");
+  const { posts, loading, publishNow, scheduleDraft, deleteDraft } = usePosts("all");
   const [filter, setFilter] = useState<PostStatus | "ALL">("ALL");
 
   const filtered = useMemo(
@@ -39,6 +39,32 @@ export default function HistoryPage() {
           ? (e as { response?: { data?: { message?: string; error?: string } } }).response
           : undefined;
       toast.error("Publish failed", { description: resp?.data?.error || resp?.data?.message });
+    }
+  };
+
+  const handleSchedule = async (id: string, iso: string) => {
+    try {
+      await scheduleDraft(id, iso);
+      toast.success("Post scheduled");
+    } catch (e) {
+      const resp =
+        typeof e === "object" && e !== null && "response" in e
+          ? (e as { response?: { data?: { message?: string; error?: string } } }).response
+          : undefined;
+      toast.error("Schedule failed", { description: resp?.data?.error || resp?.data?.message });
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    try {
+      await deleteDraft(id);
+      toast.success("Post deleted");
+    } catch (e) {
+      const resp =
+        typeof e === "object" && e !== null && "response" in e
+          ? (e as { response?: { data?: { message?: string; error?: string } } }).response
+          : undefined;
+      toast.error("Delete failed", { description: resp?.data?.error || resp?.data?.message });
     }
   };
 
@@ -75,6 +101,8 @@ export default function HistoryPage() {
             loading={loading}
             variant="history"
             onPublishNow={handlePublish}
+            onSchedule={handleSchedule}
+            onDelete={handleDelete}
             emptyHint="No posts in this view."
           />
         </CardContent>

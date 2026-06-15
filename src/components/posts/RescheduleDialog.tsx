@@ -18,6 +18,8 @@ interface RescheduleDialogProps {
   current: string | null;
   onConfirm: (iso: string) => Promise<void>;
   onClose: () => void;
+  title?: string;
+  description?: string;
 }
 
 function toLocalInput(iso: string | null): string {
@@ -32,7 +34,7 @@ function minDateTime(): string {
   return new Date(d.getTime() - off).toISOString().slice(0, 16);
 }
 
-export default function RescheduleDialog({ current, onConfirm, onClose }: RescheduleDialogProps) {
+export default function RescheduleDialog({ current, onConfirm, onClose, title = "Reschedule post", description = "Pick a new date and time to publish." }: RescheduleDialogProps) {
   const [value, setValue] = useState(toLocalInput(current));
   const [busy, setBusy] = useState(false);
 
@@ -51,8 +53,8 @@ export default function RescheduleDialog({ current, onConfirm, onClose }: Resche
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
       <DialogContent className="max-w-sm">
         <DialogHeader>
-          <DialogTitle>Reschedule post</DialogTitle>
-          <DialogDescription>Pick a new date and time to publish.</DialogDescription>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-1.5">
