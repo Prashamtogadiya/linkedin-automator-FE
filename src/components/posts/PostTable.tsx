@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import RescheduleDialog from "./RescheduleDialog";
+import EditPostDialog from "./EditPostDialog";
 import {
   ChevronDown,
   Clock,
@@ -17,6 +18,7 @@ import {
   Loader2,
   AlertTriangle,
   Trash2,
+  Pencil,
 } from "lucide-react";
 
 interface PostTableProps {
@@ -28,6 +30,7 @@ interface PostTableProps {
   onSchedule?: (postId: string, iso: string) => Promise<void>;
   onPublishNow?: (postId: string) => Promise<void>;
   onDelete?: (postId: string) => Promise<void>;
+  onEdit?: (postId: string, updates: { topic: string; content: string }) => Promise<void>;
   emptyHint?: string;
 }
 
@@ -60,15 +63,18 @@ export default function PostTable({
   onSchedule,
   onPublishNow,
   onDelete,
+  onEdit,
   emptyHint,
 }: PostTableProps) {
   const [expanded, setExpanded] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [rescheduleId, setRescheduleId] = useState<string | null>(null);
   const [scheduleId, setScheduleId] = useState<string | null>(null);
+  const [editId, setEditId] = useState<string | null>(null);
 
   const rescheduleTarget = posts.find((p) => p.id === rescheduleId) ?? null;
   const scheduleTarget = posts.find((p) => p.id === scheduleId) ?? null;
+  const editTarget = posts.find((p) => p.id === editId) ?? null;
 
   const runAction = async (id: string, fn: () => Promise<void>) => {
     setBusyId(id);
@@ -235,6 +241,17 @@ export default function PostTable({
                           Schedule
                         </Button>
                       )}
+                      {(post.status === "DRAFT" || post.status === "FAILED") && onEdit && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={busy}
+                          onClick={() => setEditId(post.id)}
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                          Edit
+                        </Button>
+                      )}
                       {(post.status === "DRAFT" || post.status === "FAILED") && onDelete && (
                         <Button
                           variant="ghost"
@@ -271,6 +288,14 @@ export default function PostTable({
           description="Pick a date and time to publish this draft."
           onConfirm={(iso) => onSchedule(scheduleTarget.id, iso)}
           onClose={() => setScheduleId(null)}
+        />
+      )}
+
+      {editTarget && onEdit && (
+        <EditPostDialog
+          post={editTarget}
+          onConfirm={(updates) => onEdit(editTarget.id, updates)}
+          onClose={() => setEditId(null)}
         />
       )}
     </div>

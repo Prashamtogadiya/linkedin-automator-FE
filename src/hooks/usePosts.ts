@@ -9,6 +9,7 @@ import {
   publishPost,
   schedulePost,
   deletePost,
+  updatePost,
   type Post,
 } from "@/lib/api";
 
@@ -21,6 +22,7 @@ interface UsePostsReturn {
   scheduleDraft: (postId: string, scheduledAt: string) => Promise<void>;
   publishNow: (postId: string) => Promise<void>;
   deleteDraft: (postId: string) => Promise<void>;
+  editDraft: (postId: string, updates: { topic?: string; content?: string }) => Promise<void>;
 }
 
 /**
@@ -83,9 +85,17 @@ export function usePosts(mode: "all" | "queue" = "all"): UsePostsReturn {
     [refresh]
   );
 
+  const editDraft = useCallback(
+    async (postId: string, updates: { topic?: string; content?: string }) => {
+      await updatePost(postId, updates);
+      await refresh();
+    },
+    [refresh]
+  );
+
   useEffect(() => {
     refresh();
   }, [refresh]);
 
-  return { posts, loading, refresh, cancel, reschedule, scheduleDraft, publishNow, deleteDraft };
+  return { posts, loading, refresh, cancel, reschedule, scheduleDraft, publishNow, deleteDraft, editDraft };
 }

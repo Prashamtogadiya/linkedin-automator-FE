@@ -21,7 +21,7 @@ const FILTERS: { label: string; value: PostStatus | "ALL" }[] = [
 ];
 
 export default function HistoryPage() {
-  const { posts, loading, publishNow, scheduleDraft, deleteDraft } = usePosts("all");
+  const { posts, loading, publishNow, scheduleDraft, deleteDraft, editDraft } = usePosts("all");
   const [filter, setFilter] = useState<PostStatus | "ALL">("ALL");
 
   const filtered = useMemo(
@@ -68,6 +68,20 @@ export default function HistoryPage() {
     }
   };
 
+  const handleEdit = async (id: string, updates: { topic: string; content: string }) => {
+    try {
+      await editDraft(id, updates);
+      toast.success("Post updated");
+    } catch (e) {
+      const resp =
+        typeof e === "object" && e !== null && "response" in e
+          ? (e as { response?: { data?: { message?: string; error?: string } } }).response
+          : undefined;
+      toast.error("Update failed", { description: resp?.data?.error || resp?.data?.message });
+      throw e;
+    }
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -103,6 +117,7 @@ export default function HistoryPage() {
             onPublishNow={handlePublish}
             onSchedule={handleSchedule}
             onDelete={handleDelete}
+            onEdit={handleEdit}
             emptyHint="No posts in this view."
           />
         </CardContent>
