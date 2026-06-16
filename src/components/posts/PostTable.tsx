@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import RescheduleDialog from "./RescheduleDialog";
 import EditPostDialog from "./EditPostDialog";
+import ConfirmDialog from "./ConfirmDialog";
 import {
   ChevronDown,
   Clock,
@@ -71,10 +72,12 @@ export default function PostTable({
   const [rescheduleId, setRescheduleId] = useState<string | null>(null);
   const [scheduleId, setScheduleId] = useState<string | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
 
   const rescheduleTarget = posts.find((p) => p.id === rescheduleId) ?? null;
   const scheduleTarget = posts.find((p) => p.id === scheduleId) ?? null;
   const editTarget = posts.find((p) => p.id === editId) ?? null;
+  const deleteTarget = posts.find((p) => p.id === deleteId) ?? null;
 
   const runAction = async (id: string, fn: () => Promise<void>) => {
     setBusyId(id);
@@ -258,7 +261,7 @@ export default function PostTable({
                           size="sm"
                           disabled={busy}
                           className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                          onClick={() => runAction(post.id, () => onDelete(post.id))}
+                          onClick={() => setDeleteId(post.id)}
                         >
                           {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
                           Delete
@@ -296,6 +299,17 @@ export default function PostTable({
           post={editTarget}
           onConfirm={(updates) => onEdit(editTarget.id, updates)}
           onClose={() => setEditId(null)}
+        />
+      )}
+
+      {deleteTarget && onDelete && (
+        <ConfirmDialog
+          title="Delete this post?"
+          description={`"${deleteTarget.topic}" will be permanently deleted. This cannot be undone.`}
+          confirmLabel="Delete"
+          destructive
+          onConfirm={() => onDelete(deleteTarget.id)}
+          onClose={() => setDeleteId(null)}
         />
       )}
     </div>
