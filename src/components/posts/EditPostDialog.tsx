@@ -13,28 +13,31 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { Loader2, Pencil } from "lucide-react";
-import type { Post } from "@/lib/api";
+import { Loader2, Pencil, Image as ImageIcon } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import { imageProxyUrl, type Post } from "@/lib/api";
 
 interface EditPostDialogProps {
   post: Post;
-  onConfirm: (updates: { topic: string; content: string }) => Promise<void>;
+  onConfirm: (updates: { topic: string; content: string; includeImage?: boolean }) => Promise<void>;
   onClose: () => void;
 }
 
 export default function EditPostDialog({ post, onConfirm, onClose }: EditPostDialogProps) {
   const [topic, setTopic] = useState(post.topic);
   const [content, setContent] = useState(post.content);
+  const [includeImage, setIncludeImage] = useState(post.includeImage);
   const [busy, setBusy] = useState(false);
 
   const wordCount = content.trim() ? content.trim().split(/\s+/).length : 0;
-  const dirty = topic !== post.topic || content !== post.content;
+  const dirty =
+    topic !== post.topic || content !== post.content || includeImage !== post.includeImage;
 
   const save = async () => {
     if (!content.trim() || busy) return;
     setBusy(true);
     try {
-      await onConfirm({ topic: topic.trim(), content });
+      await onConfirm({ topic: topic.trim(), content, includeImage });
       onClose();
     } finally {
       setBusy(false);
@@ -78,6 +81,32 @@ export default function EditPostDialog({ post, onConfirm, onClose }: EditPostDia
               disabled={busy}
             />
           </div>
+
+          {post.imageGoogleDriveId && (
+            <div className="space-y-2 rounded-lg border bg-muted/30 p-3">
+              <div className="flex items-center justify-between">
+                <Label className="flex items-center gap-1.5">
+                  <ImageIcon className="h-3.5 w-3.5" />
+                  Cover image
+                </Label>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-muted-foreground">
+                    {includeImage ? "Include" : "Discarded"}
+                  </span>
+                  <Switch checked={includeImage} onCheckedChange={setIncludeImage} disabled={busy} />
+                </div>
+              </div>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={imageProxyUrl(post.imageGoogleDriveId)}
+                alt="Post cover"
+                className={`mx-auto rounded-md object-contain transition-opacity ${
+                  !includeImage ? "opacity-40 grayscale" : ""
+                }`}
+                style={{ maxHeight: 280 }}
+              />
+            </div>
+          )}
         </div>
 
         <DialogFooter>

@@ -8,10 +8,20 @@ import PostTable from "@/components/posts/PostTable";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { getApiErrorMessage } from "@/lib/api";
 import { CalendarClock, Sparkles } from "lucide-react";
 
 export default function QueuePage() {
-  const { posts, loading, cancel, reschedule, publishNow } = usePosts("queue");
+  const { posts, loading, cancel, reschedule, publishNow, editDraft } = usePosts("queue");
+
+  const handleToggleImage = async (id: string, includeImage: boolean) => {
+    try {
+      await editDraft(id, { includeImage });
+      toast.success(includeImage ? "Image included" : "Image discarded");
+    } catch (e) {
+      toast.error("Update failed", { description: getApiErrorMessage(e) });
+    }
+  };
 
   function withToast<A extends unknown[]>(
     fn: (...args: A) => Promise<void>,
@@ -22,7 +32,7 @@ export default function QueuePage() {
         await fn(...args);
         toast.success(success);
       } catch (e) {
-        toast.error("Action failed", { description: messageOf(e) });
+        toast.error("Action failed", { description: getApiErrorMessage(e) });
       }
     };
   }
@@ -52,18 +62,11 @@ export default function QueuePage() {
             onCancel={withToast(cancel, "Schedule cancelled")}
             onReschedule={withToast(reschedule, "Post rescheduled")}
             onPublishNow={withToast(publishNow, "Published to LinkedIn")}
+            onToggleImage={handleToggleImage}
             emptyHint="No scheduled posts. Schedule one from the Generate page."
           />
         </CardContent>
       </Card>
     </div>
   );
-}
-
-function messageOf(e: unknown): string | undefined {
-  if (typeof e === "object" && e !== null && "response" in e) {
-    const resp = (e as { response?: { data?: { message?: string; error?: string } } }).response;
-    return resp?.data?.error || resp?.data?.message;
-  }
-  return e instanceof Error ? e.message : undefined;
 }

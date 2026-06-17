@@ -9,7 +9,7 @@ import PostReviewEditor from "@/components/generate/PostReviewEditor";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { generateDraft, type GenerateBody, type Post } from "@/lib/api";
+import { generateDraft, getApiErrorMessage, type GenerateBody, type Post } from "@/lib/api";
 import { Sparkles, CheckCircle2, AlertTriangle, Plus, ArrowRight } from "lucide-react";
 
 type Done = { action: "published" | "scheduled" } | null;
@@ -29,7 +29,7 @@ export default function GeneratePage() {
       const post = await generateDraft(body);
       setDraft(post);
     } catch (e) {
-      const msg = extractError(e);
+      const msg = getApiErrorMessage(e, "Generation failed.");
       setError(msg);
       toast.error("Generation failed", { description: msg });
     } finally {
@@ -113,12 +113,4 @@ export default function GeneratePage() {
       )}
     </div>
   );
-}
-
-function extractError(e: unknown): string {
-  if (typeof e === "object" && e !== null && "response" in e) {
-    const resp = (e as { response?: { data?: { message?: string; error?: string } } }).response;
-    return resp?.data?.error || resp?.data?.message || "Generation failed.";
-  }
-  return e instanceof Error ? e.message : "Generation failed.";
 }

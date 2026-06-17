@@ -22,7 +22,10 @@ interface UsePostsReturn {
   scheduleDraft: (postId: string, scheduledAt: string) => Promise<void>;
   publishNow: (postId: string) => Promise<void>;
   deleteDraft: (postId: string) => Promise<void>;
-  editDraft: (postId: string, updates: { topic?: string; content?: string }) => Promise<void>;
+  editDraft: (
+    postId: string,
+    updates: { topic?: string; content?: string; includeImage?: boolean }
+  ) => Promise<void>;
 }
 
 /**
@@ -86,7 +89,7 @@ export function usePosts(mode: "all" | "queue" = "all"): UsePostsReturn {
   );
 
   const editDraft = useCallback(
-    async (postId: string, updates: { topic?: string; content?: string }) => {
+    async (postId: string, updates: { topic?: string; content?: string; includeImage?: boolean }) => {
       await updatePost(postId, updates);
       await refresh();
     },

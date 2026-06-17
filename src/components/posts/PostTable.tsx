@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import type { Post } from "@/lib/api";
+import { imageProxyUrl, type Post } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -20,6 +20,7 @@ import {
   AlertTriangle,
   Trash2,
   Pencil,
+  Image as ImageIcon,
 } from "lucide-react";
 
 interface PostTableProps {
@@ -31,7 +32,11 @@ interface PostTableProps {
   onSchedule?: (postId: string, iso: string) => Promise<void>;
   onPublishNow?: (postId: string) => Promise<void>;
   onDelete?: (postId: string) => Promise<void>;
-  onEdit?: (postId: string, updates: { topic: string; content: string }) => Promise<void>;
+  onEdit?: (
+    postId: string,
+    updates: { topic: string; content: string; includeImage?: boolean }
+  ) => Promise<void>;
+  onToggleImage?: (postId: string, includeImage: boolean) => Promise<void>;
   emptyHint?: string;
 }
 
@@ -65,6 +70,7 @@ export default function PostTable({
   onPublishNow,
   onDelete,
   onEdit,
+  onToggleImage,
   emptyHint,
 }: PostTableProps) {
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -150,6 +156,49 @@ export default function PostTable({
                   </p>
                 ) : (
                   <p className="text-xs italic text-muted-foreground">No content.</p>
+                )}
+
+                {post.imageGoogleDriveId && (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                        <ImageIcon className="h-3.5 w-3.5" />
+                        {post.includeImage ? "Image attached" : "Image discarded — won't publish"}
+                      </span>
+                      {onToggleImage && post.status !== "PUBLISHED" && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={busy}
+                          onClick={() =>
+                            runAction(post.id, () => onToggleImage(post.id, !post.includeImage))
+                          }
+                        >
+                          {post.includeImage ? (
+                            <>
+                              <X className="h-3.5 w-3.5" />
+                              Discard image
+                            </>
+                          ) : (
+                            <>
+                              <ImageIcon className="h-3.5 w-3.5" />
+                              Include image
+                            </>
+                          )}
+                        </Button>
+                      )}
+                    </div>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={imageProxyUrl(post.imageGoogleDriveId)}
+                      alt="Post cover"
+                      className={cn(
+                        "mx-auto rounded-md object-contain",
+                        !post.includeImage && "opacity-40 grayscale"
+                      )}
+                      style={{ maxHeight: 320 }}
+                    />
+                  </div>
                 )}
 
                 {post.hashtags && post.hashtags.length > 0 && (

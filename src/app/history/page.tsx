@@ -10,7 +10,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { History, Sparkles } from "lucide-react";
-import type { PostStatus } from "@/lib/api";
+import { getApiErrorMessage, type PostStatus } from "@/lib/api";
 
 const FILTERS: { label: string; value: PostStatus | "ALL" }[] = [
   { label: "All", value: "ALL" },
@@ -34,11 +34,7 @@ export default function HistoryPage() {
       await publishNow(id);
       toast.success("Published to LinkedIn");
     } catch (e) {
-      const resp =
-        typeof e === "object" && e !== null && "response" in e
-          ? (e as { response?: { data?: { message?: string; error?: string } } }).response
-          : undefined;
-      toast.error("Publish failed", { description: resp?.data?.error || resp?.data?.message });
+      toast.error("Publish failed", { description: getApiErrorMessage(e) });
     }
   };
 
@@ -47,11 +43,7 @@ export default function HistoryPage() {
       await scheduleDraft(id, iso);
       toast.success("Post scheduled");
     } catch (e) {
-      const resp =
-        typeof e === "object" && e !== null && "response" in e
-          ? (e as { response?: { data?: { message?: string; error?: string } } }).response
-          : undefined;
-      toast.error("Schedule failed", { description: resp?.data?.error || resp?.data?.message });
+      toast.error("Schedule failed", { description: getApiErrorMessage(e) });
     }
   };
 
@@ -60,25 +52,29 @@ export default function HistoryPage() {
       await deleteDraft(id);
       toast.success("Post deleted");
     } catch (e) {
-      const resp =
-        typeof e === "object" && e !== null && "response" in e
-          ? (e as { response?: { data?: { message?: string; error?: string } } }).response
-          : undefined;
-      toast.error("Delete failed", { description: resp?.data?.error || resp?.data?.message });
+      toast.error("Delete failed", { description: getApiErrorMessage(e) });
     }
   };
 
-  const handleEdit = async (id: string, updates: { topic: string; content: string }) => {
+  const handleEdit = async (
+    id: string,
+    updates: { topic: string; content: string; includeImage?: boolean }
+  ) => {
     try {
       await editDraft(id, updates);
       toast.success("Post updated");
     } catch (e) {
-      const resp =
-        typeof e === "object" && e !== null && "response" in e
-          ? (e as { response?: { data?: { message?: string; error?: string } } }).response
-          : undefined;
-      toast.error("Update failed", { description: resp?.data?.error || resp?.data?.message });
+      toast.error("Update failed", { description: getApiErrorMessage(e) });
       throw e;
+    }
+  };
+
+  const handleToggleImage = async (id: string, includeImage: boolean) => {
+    try {
+      await editDraft(id, { includeImage });
+      toast.success(includeImage ? "Image included" : "Image discarded");
+    } catch (e) {
+      toast.error("Update failed", { description: getApiErrorMessage(e) });
     }
   };
 
@@ -118,6 +114,7 @@ export default function HistoryPage() {
             onSchedule={handleSchedule}
             onDelete={handleDelete}
             onEdit={handleEdit}
+            onToggleImage={handleToggleImage}
             emptyHint="No posts in this view."
           />
         </CardContent>

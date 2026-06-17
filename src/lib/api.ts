@@ -76,6 +76,10 @@ export interface RawPost {
   scheduledAt?: string;
   linkedinPostId?: string;
   errorMessage?: string;
+  imageGoogleDriveId?: string | null;
+  imageGoogleDriveUrl?: string | null;
+  imagePrompt?: string | null;
+  includeImage?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -92,6 +96,10 @@ export interface Post {
   scheduledAt: string | null;
   linkedinPostId: string | null;
   errorMessage?: string;
+  imageGoogleDriveId: string | null;
+  imageGoogleDriveUrl: string | null;
+  imagePrompt: string | null;
+  includeImage: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -107,6 +115,18 @@ interface ApiEnvelope<T> {
   message?: string;
 }
 
+/**
+ * Extracts a human-readable message from any thrown API/axios error.
+ * Single source of truth — used by every page's catch block.
+ */
+export function getApiErrorMessage(e: unknown, fallback = "Request failed."): string {
+  if (typeof e === "object" && e !== null && "response" in e) {
+    const resp = (e as { response?: { data?: { message?: string; error?: string } } }).response;
+    return resp?.data?.error || resp?.data?.message || fallback;
+  }
+  return e instanceof Error ? e.message : fallback;
+}
+
 export function normalisePost(raw: RawPost): Post {
   return {
     id: raw._id,
@@ -120,6 +140,10 @@ export function normalisePost(raw: RawPost): Post {
     scheduledAt: raw.scheduledAt ?? null,
     linkedinPostId: raw.linkedinPostId ?? null,
     errorMessage: raw.errorMessage,
+    imageGoogleDriveId: raw.imageGoogleDriveId ?? null,
+    imageGoogleDriveUrl: raw.imageGoogleDriveUrl ?? null,
+    imagePrompt: raw.imagePrompt ?? null,
+    includeImage: raw.includeImage ?? false,
     createdAt: raw.createdAt,
     updatedAt: raw.updatedAt,
   };
@@ -191,9 +215,34 @@ export async function generateDraft(body: GenerateBody): Promise<Post> {
   return normalisePost(res.data.data);
 }
 
-export async function publishPost(postId: string, content?: string): Promise<Post> {
-  const res = await api.post<ApiEnvelope<RawPost>>(`/agent/${postId}/publish`, { content });
+export async function publishPost(
+  postId: string,
+  content?: string,
+  includeImage?: boolean
+): Promise<Post> {
+  const res = await api.post<ApiEnvelope<RawPost>>(`/agent/${postId}/publish`, {
+    content,
+    includeImage,
+  });
   return normalisePost(res.data.data);
+}
+
+/** Backend image proxy URL for a Drive file (avoids Google's hotlink 429s). */
+export function imageProxyUrl(fileId: string): string {
+  return `${API_URL}/agent/image/${fileId}`;
+}
+
+export interface RegenerateImageResult {
+  imageGoogleDriveId: string;
+  imageGoogleDriveUrl: string;
+  imagePrompt: string;
+}
+
+export async function regenerateImage(postId: string): Promise<RegenerateImageResult> {
+  const res = await api.post<ApiEnvelope<RegenerateImageResult>>(
+    `/agent/${postId}/regenerate-image`
+  );
+  return res.data.data;
 }
 
 export async function schedulePost(
@@ -217,7 +266,7 @@ export async function reschedulePost(postId: string, scheduledAt: string): Promi
 
 export async function updatePost(
   postId: string,
-  updates: { content?: string; topic?: string }
+  updates: { content?: string; topic?: string; includeImage?: boolean }
 ): Promise<Post> {
   const res = await api.patch<ApiEnvelope<RawPost>>(`/agent/${postId}`, updates);
   return normalisePost(res.data.data);

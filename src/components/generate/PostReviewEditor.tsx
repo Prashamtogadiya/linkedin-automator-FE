@@ -8,7 +8,15 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { publishPost, schedulePost, type Post } from "@/lib/api";
+import {
+  publishPost,
+  schedulePost,
+  regenerateImage,
+  imageProxyUrl,
+  getApiErrorMessage,
+  type Post,
+} from "@/lib/api";
+import { Switch } from "@/components/ui/switch";
 import {
   Send,
   CalendarClock,
@@ -18,6 +26,8 @@ import {
   AlertTriangle,
   Clock,
   Hash,
+  Image as ImageIcon,
+  RefreshCw,
 } from "lucide-react";
 
 interface PostReviewEditorProps {
@@ -46,6 +56,11 @@ export default function PostReviewEditor({ draft, onDone, onDiscard }: PostRevie
   const [scheduledAt, setScheduledAt] = useState("");
   const [busy, setBusy] = useState<"publish" | "schedule" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [imageUrl, setImageUrl] = useState<string | null>(
+    draft.imageGoogleDriveId ? imageProxyUrl(draft.imageGoogleDriveId) : null
+  );
+  const [includeImage, setIncludeImage] = useState(draft.includeImage);
+  const [imageRegenerating, setImageRegenerating] = useState(false);
 
   const wordCount = content.trim() ? content.trim().split(/\s+/).length : 0;
 
@@ -53,10 +68,10 @@ export default function PostReviewEditor({ draft, onDone, onDiscard }: PostRevie
     setError(null);
     setBusy("publish");
     try {
-      await publishPost(draft.id, buildFinalContent(content, hashtagsText));
+      await publishPost(draft.id, buildFinalContent(content, hashtagsText), imageUrl ? includeImage : false);
       onDone("published");
     } catch (e) {
-      setError(extractError(e));
+      setError(getApiErrorMessage(e));
     } finally {
       setBusy(null);
     }
@@ -70,9 +85,23 @@ export default function PostReviewEditor({ draft, onDone, onDiscard }: PostRevie
       await schedulePost(draft.id, new Date(scheduledAt).toISOString(), buildFinalContent(content, hashtagsText));
       onDone("scheduled");
     } catch (e) {
-      setError(extractError(e));
+      setError(getApiErrorMessage(e));
     } finally {
       setBusy(null);
+    }
+  };
+
+  const handleRegenerateImage = async () => {
+    setImageRegenerating(true);
+    setError(null);
+    try {
+      const result = await regenerateImage(draft.id);
+      setImageUrl(imageProxyUrl(result.imageGoogleDriveId));
+      setIncludeImage(true);
+    } catch (e) {
+      setError(getApiErrorMessage(e));
+    } finally {
+      setImageRegenerating(false);
     }
   };
 
@@ -132,6 +161,56 @@ export default function PostReviewEditor({ draft, onDone, onDiscard }: PostRevie
               ))}
             </div>
           )}
+        </div>
+
+        {/* Image section — preview, include/discard toggle, regenerate */}
+        <div className="space-y-2 rounded-lg border bg-muted/30 p-3">
+          <div className="flex items-center justify-between">
+            <Label className="flex items-center gap-1.5">
+              <ImageIcon className="h-3.5 w-3.5" />
+              Cover image
+            </Label>
+              <div className="flex items-center gap-3">
+                {imageUrl && (
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-muted-foreground">Include</span>
+                    <Switch
+                      checked={includeImage}
+                      onCheckedChange={setIncludeImage}
+                      disabled={busy !== null || imageRegenerating}
+                    />
+                  </div>
+                )}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleRegenerateImage}
+                  disabled={busy !== null || imageRegenerating}
+                >
+                  {imageRegenerating ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <RefreshCw className="h-3.5 w-3.5" />
+                  )}
+                  {imageUrl ? "Regenerate" : "Generate image"}
+                </Button>
+              </div>
+            </div>
+            {imageUrl ? (
+              <div className={`overflow-hidden rounded-md transition-opacity ${!includeImage ? "opacity-40" : ""}`}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={imageUrl}
+                  alt="Generated cover image"
+                  className="mx-auto object-contain"
+                  style={{ maxHeight: 480 }}
+                />
+              </div>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                No image generated yet. Click &quot;Generate image&quot; to create one with AI.
+              </p>
+            )}
         </div>
 
         {error && (
@@ -209,12 +288,4 @@ export default function PostReviewEditor({ draft, onDone, onDiscard }: PostRevie
       </CardContent>
     </Card>
   );
-}
-
-function extractError(e: unknown): string {
-  if (typeof e === "object" && e !== null && "response" in e) {
-    const resp = (e as { response?: { data?: { message?: string; error?: string } } }).response;
-    return resp?.data?.error || resp?.data?.message || "Request failed.";
-  }
-  return e instanceof Error ? e.message : "Request failed.";
 }
