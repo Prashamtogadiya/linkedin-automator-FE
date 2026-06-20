@@ -55,6 +55,16 @@ api.interceptors.response.use(
 // ---------------------------------------------------------------------------
 export type PostStatus = "PUBLISHED" | "DRAFT" | "FAILED" | "SCHEDULED";
 export type GenerateMode = "quick" | "detailed";
+export type ColorTheme = "dark_tech" | "dark_gold" | "light_blue" | "pastel_purple" | "editorial" | "warm_cream";
+
+export const COLOR_THEME_OPTIONS: { key: ColorTheme; name: string; bg: string; accent: string }[] = [
+  { key: "dark_tech",     name: "Dark Tech",      bg: "#0b1220", accent: "#38bdf8" },
+  { key: "dark_gold",     name: "Dark Gold",      bg: "#0a0a0a", accent: "#f5a623" },
+  { key: "light_blue",    name: "Light Blue",     bg: "#f0f8ff", accent: "#1565c0" },
+  { key: "pastel_purple", name: "Pastel Purple",  bg: "#f5f0ff", accent: "#7c3aed" },
+  { key: "editorial",     name: "Editorial",      bg: "#fafaf5", accent: "#dc2626" },
+  { key: "warm_cream",    name: "Warm Cream",     bg: "#fef9e7", accent: "#d97706" },
+];
 
 export interface UserInfo {
   userId: string;
@@ -80,6 +90,8 @@ export interface RawPost {
   imageGoogleDriveUrl?: string | null;
   imagePrompt?: string | null;
   includeImage?: boolean;
+  colorTheme?: ColorTheme;
+  brandHandle?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -100,6 +112,8 @@ export interface Post {
   imageGoogleDriveUrl: string | null;
   imagePrompt: string | null;
   includeImage: boolean;
+  colorTheme: ColorTheme;
+  brandHandle: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -144,6 +158,8 @@ export function normalisePost(raw: RawPost): Post {
     imageGoogleDriveUrl: raw.imageGoogleDriveUrl ?? null,
     imagePrompt: raw.imagePrompt ?? null,
     includeImage: raw.includeImage ?? false,
+    colorTheme: raw.colorTheme ?? "dark_tech",
+    brandHandle: raw.brandHandle ?? null,
     createdAt: raw.createdAt,
     updatedAt: raw.updatedAt,
   };
@@ -208,6 +224,9 @@ export interface GenerateBody {
   topic: string;
   postType?: string;
   brief?: string;
+  generateImage?: boolean;
+  colorTheme?: ColorTheme;
+  brandHandle?: string;
 }
 
 export async function generateDraft(body: GenerateBody): Promise<Post> {
@@ -236,11 +255,18 @@ export interface RegenerateImageResult {
   imageGoogleDriveId: string;
   imageGoogleDriveUrl: string;
   imagePrompt: string;
+  colorTheme?: ColorTheme;
+  brandHandle?: string | null;
 }
 
-export async function regenerateImage(postId: string): Promise<RegenerateImageResult> {
+export async function regenerateImage(
+  postId: string,
+  colorTheme?: ColorTheme,
+  brandHandle?: string | null
+): Promise<RegenerateImageResult> {
   const res = await api.post<ApiEnvelope<RegenerateImageResult>>(
-    `/agent/${postId}/regenerate-image`
+    `/agent/${postId}/regenerate-image`,
+    { ...(colorTheme ? { colorTheme } : {}), ...(brandHandle !== undefined ? { brandHandle } : {}) }
   );
   return res.data.data;
 }

@@ -15,8 +15,11 @@ import {
   imageProxyUrl,
   getApiErrorMessage,
   type Post,
+  type ColorTheme,
+  COLOR_THEME_OPTIONS,
 } from "@/lib/api";
 import { Switch } from "@/components/ui/switch";
+import { cn } from "@/lib/utils";
 import {
   Send,
   CalendarClock,
@@ -61,6 +64,9 @@ export default function PostReviewEditor({ draft, onDone, onDiscard }: PostRevie
   );
   const [includeImage, setIncludeImage] = useState(draft.includeImage);
   const [imageRegenerating, setImageRegenerating] = useState(false);
+  const [selectedTheme, setSelectedTheme] = useState<ColorTheme>(draft.colorTheme ?? "dark_tech");
+  const [brandHandle, setBrandHandle] = useState(draft.brandHandle ?? "");
+  const [showThemePicker, setShowThemePicker] = useState(false);
 
   const wordCount = content.trim() ? content.trim().split(/\s+/).length : 0;
 
@@ -93,9 +99,10 @@ export default function PostReviewEditor({ draft, onDone, onDiscard }: PostRevie
 
   const handleRegenerateImage = async () => {
     setImageRegenerating(true);
+    setShowThemePicker(false);
     setError(null);
     try {
-      const result = await regenerateImage(draft.id);
+      const result = await regenerateImage(draft.id, selectedTheme, brandHandle.trim() || null);
       setImageUrl(imageProxyUrl(result.imageGoogleDriveId));
       setIncludeImage(true);
     } catch (e) {
@@ -170,47 +177,97 @@ export default function PostReviewEditor({ draft, onDone, onDiscard }: PostRevie
               <ImageIcon className="h-3.5 w-3.5" />
               Cover image
             </Label>
-              <div className="flex items-center gap-3">
-                {imageUrl && (
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs text-muted-foreground">Include</span>
-                    <Switch
-                      checked={includeImage}
-                      onCheckedChange={setIncludeImage}
-                      disabled={busy !== null || imageRegenerating}
-                    />
-                  </div>
+            <div className="flex items-center gap-3">
+              {imageUrl && (
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-muted-foreground">Include</span>
+                  <Switch
+                    checked={includeImage}
+                    onCheckedChange={setIncludeImage}
+                    disabled={busy !== null || imageRegenerating}
+                  />
+                </div>
+              )}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShowThemePicker((p) => !p)}
+                disabled={busy !== null || imageRegenerating}
+              >
+                {imageRegenerating ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <RefreshCw className="h-3.5 w-3.5" />
                 )}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleRegenerateImage}
-                  disabled={busy !== null || imageRegenerating}
-                >
-                  {imageRegenerating ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <RefreshCw className="h-3.5 w-3.5" />
-                  )}
-                  {imageUrl ? "Regenerate" : "Generate image"}
+                {imageUrl ? "Regenerate" : "Generate image"}
+              </Button>
+            </div>
+          </div>
+
+          {/* Theme picker + confirm — shown when regenerate button clicked */}
+          {showThemePicker && (
+            <div className="space-y-2 rounded-md border bg-background p-3">
+              <p className="text-xs font-medium text-foreground">Pick color theme</p>
+              <div className="flex flex-wrap gap-2">
+                {COLOR_THEME_OPTIONS.map((t) => (
+                  <button
+                    key={t.key}
+                    type="button"
+                    onClick={() => setSelectedTheme(t.key)}
+                    aria-pressed={selectedTheme === t.key}
+                    className={cn(
+                      "flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
+                      selectedTheme === t.key
+                        ? "border-primary bg-primary/10 text-primary"
+                        : "border-border bg-background text-muted-foreground hover:bg-accent hover:text-foreground"
+                    )}
+                  >
+                    <span
+                      className="inline-block h-3 w-3 rounded-full border border-black/10 flex-shrink-0"
+                      style={{ background: `linear-gradient(135deg, ${t.bg} 50%, ${t.accent} 50%)` }}
+                    />
+                    {t.name}
+                  </button>
+                ))}
+              </div>
+              <div className="space-y-1 pt-1">
+                <Label className="text-xs">
+                  Corner handle <span className="text-muted-foreground">(optional)</span>
+                </Label>
+                <Input
+                  placeholder="e.g. @yourname"
+                  value={brandHandle}
+                  onChange={(e) => setBrandHandle(e.target.value.slice(0, 50))}
+                  className="h-7 text-xs"
+                />
+              </div>
+              <div className="flex gap-2 pt-1">
+                <Button size="sm" onClick={handleRegenerateImage} disabled={imageRegenerating}>
+                  {imageRegenerating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                  Confirm &amp; generate
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setShowThemePicker(false)}>
+                  Cancel
                 </Button>
               </div>
             </div>
-            {imageUrl ? (
-              <div className={`overflow-hidden rounded-md transition-opacity ${!includeImage ? "opacity-40" : ""}`}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={imageUrl}
-                  alt="Generated cover image"
-                  className="mx-auto object-contain"
-                  style={{ maxHeight: 480 }}
-                />
-              </div>
-            ) : (
-              <p className="text-xs text-muted-foreground">
-                No image generated yet. Click &quot;Generate image&quot; to create one with AI.
-              </p>
-            )}
+          )}
+
+          {imageUrl ? (
+            <div className={`overflow-hidden rounded-md transition-opacity ${!includeImage ? "opacity-40" : ""}`}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={imageUrl}
+                alt="Generated cover image"
+                className="mx-auto object-contain"
+                style={{ maxHeight: 480 }}
+              />
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              No image generated yet. Click &quot;Generate image&quot; to create one with AI.
+            </p>
+          )}
         </div>
 
         {error && (

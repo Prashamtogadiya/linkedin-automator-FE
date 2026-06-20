@@ -7,9 +7,11 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
-import type { GenerateBody, GenerateMode } from "@/lib/api";
-import { Zap, FileText, Loader2, Sparkles } from "lucide-react";
+import type { GenerateBody, GenerateMode, ColorTheme } from "@/lib/api";
+import { COLOR_THEME_OPTIONS } from "@/lib/api";
+import { Zap, FileText, Loader2, Sparkles, Image as ImageIcon } from "lucide-react";
 
 const POST_TYPES = ["Insight", "How-to", "Hot take", "Story", "Tips", "News reaction"];
 
@@ -29,6 +31,9 @@ export default function GenerateForm({
   const [mode, setMode] = useState<GenerateMode>("quick");
   const [postType, setPostType] = useState<string>(POST_TYPES[0]);
   const [brief, setBrief] = useState("");
+  const [generateImage, setGenerateImage] = useState(false);
+  const [colorTheme, setColorTheme] = useState<ColorTheme>("dark_tech");
+  const [brandHandle, setBrandHandle] = useState("");
 
   const canSubmit =
     topic.trim().length >= 3 &&
@@ -41,6 +46,9 @@ export default function GenerateForm({
       mode,
       topic: topic.trim(),
       ...(mode === "quick" ? { postType } : { brief: brief.trim() }),
+      generateImage,
+      colorTheme: generateImage ? colorTheme : undefined,
+      brandHandle: generateImage && brandHandle.trim() ? brandHandle.trim() : undefined,
     });
   };
 
@@ -110,6 +118,70 @@ export default function GenerateForm({
               />
               <p className="text-xs text-muted-foreground">Minimum 10 characters.</p>
             </TabsContent>
+
+            {/* Image generation opt-in */}
+            <div className="rounded-lg border bg-muted/30 p-3 space-y-3">
+              <div className="flex items-center justify-between">
+                <Label htmlFor="gen-image-toggle" className="flex items-center gap-1.5 cursor-pointer">
+                  <ImageIcon className="h-3.5 w-3.5" />
+                  Generate cover image
+                </Label>
+                <Switch
+                  id="gen-image-toggle"
+                  checked={generateImage}
+                  onCheckedChange={setGenerateImage}
+                  disabled={generating}
+                />
+              </div>
+
+              {generateImage && (
+                <div className="space-y-3">
+                  <div className="space-y-1.5">
+                    <p className="text-xs text-muted-foreground">Color theme</p>
+                    <div className="flex flex-wrap gap-2">
+                      {COLOR_THEME_OPTIONS.map((t) => (
+                        <button
+                          key={t.key}
+                          type="button"
+                          onClick={() => setColorTheme(t.key)}
+                          disabled={generating}
+                          aria-pressed={colorTheme === t.key}
+                          className={cn(
+                            "flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-50",
+                            colorTheme === t.key
+                              ? "border-primary bg-primary/10 text-primary"
+                              : "border-border bg-background text-muted-foreground hover:bg-accent hover:text-foreground"
+                          )}
+                        >
+                          <span
+                            className="inline-block h-3 w-3 rounded-full border border-black/10 flex-shrink-0"
+                            style={{ background: `linear-gradient(135deg, ${t.bg} 50%, ${t.accent} 50%)` }}
+                          />
+                          {t.name}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label htmlFor="brand-handle" className="text-xs">
+                      Corner handle <span className="text-muted-foreground">(optional)</span>
+                    </Label>
+                    <Input
+                      id="brand-handle"
+                      placeholder="e.g. @yourname or linkedin.com/in/you"
+                      value={brandHandle}
+                      onChange={(e) => setBrandHandle(e.target.value.slice(0, 50))}
+                      disabled={generating}
+                      className="h-8 text-xs"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Shown as a small chip in the image corner. Leave blank to omit.
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
 
             <Button onClick={submit} disabled={!canSubmit} className="w-full">
               {generating ? (
