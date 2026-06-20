@@ -7,11 +7,17 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import type { GenerateBody, GenerateMode, ColorTheme } from "@/lib/api";
 import { COLOR_THEME_OPTIONS } from "@/lib/api";
-import { Zap, FileText, Loader2, Sparkles, Image as ImageIcon } from "lucide-react";
+import { Zap, FileText, Loader2, Sparkles, Image as ImageIcon, Ban, Upload } from "lucide-react";
+
+type ImageMode = "none" | "ai" | "upload";
+const IMAGE_MODES: { key: ImageMode; label: string; icon: React.ElementType }[] = [
+  { key: "none", label: "No image", icon: Ban },
+  { key: "ai", label: "Generate with AI", icon: Sparkles },
+  { key: "upload", label: "Upload my own", icon: Upload },
+];
 
 const POST_TYPES = ["Insight", "How-to", "Hot take", "Story", "Tips", "News reaction"];
 
@@ -31,7 +37,7 @@ export default function GenerateForm({
   const [mode, setMode] = useState<GenerateMode>("quick");
   const [postType, setPostType] = useState<string>(POST_TYPES[0]);
   const [brief, setBrief] = useState("");
-  const [generateImage, setGenerateImage] = useState(false);
+  const [imageMode, setImageMode] = useState<ImageMode>("none");
   const [colorTheme, setColorTheme] = useState<ColorTheme>("dark_tech");
   const [brandHandle, setBrandHandle] = useState("");
 
@@ -40,15 +46,19 @@ export default function GenerateForm({
     !generating &&
     (mode === "quick" || brief.trim().length >= 10);
 
+  const wantsAi = imageMode === "ai";
+
   const submit = () => {
     if (!canSubmit) return;
     onGenerate({
       mode,
       topic: topic.trim(),
       ...(mode === "quick" ? { postType } : { brief: brief.trim() }),
-      generateImage,
-      colorTheme: generateImage ? colorTheme : undefined,
-      brandHandle: generateImage && brandHandle.trim() ? brandHandle.trim() : undefined,
+      // "upload" is handled after the draft is created (in the review step),
+      // so at generate time it behaves like "none".
+      generateImage: wantsAi,
+      colorTheme: wantsAi ? colorTheme : undefined,
+      brandHandle: wantsAi && brandHandle.trim() ? brandHandle.trim() : undefined,
     });
   };
 
@@ -119,22 +129,44 @@ export default function GenerateForm({
               <p className="text-xs text-muted-foreground">Minimum 10 characters.</p>
             </TabsContent>
 
-            {/* Image generation opt-in */}
+            {/* Cover image: none / AI-generated / upload your own */}
             <div className="rounded-lg border bg-muted/30 p-3 space-y-3">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="gen-image-toggle" className="flex items-center gap-1.5 cursor-pointer">
-                  <ImageIcon className="h-3.5 w-3.5" />
-                  Generate cover image
-                </Label>
-                <Switch
-                  id="gen-image-toggle"
-                  checked={generateImage}
-                  onCheckedChange={setGenerateImage}
-                  disabled={generating}
-                />
+              <Label className="flex items-center gap-1.5">
+                <ImageIcon className="h-3.5 w-3.5" />
+                Cover image
+              </Label>
+
+              <div className="grid grid-cols-3 gap-2">
+                {IMAGE_MODES.map((opt) => {
+                  const Icon = opt.icon;
+                  return (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      onClick={() => setImageMode(opt.key)}
+                      disabled={generating}
+                      aria-pressed={imageMode === opt.key}
+                      className={cn(
+                        "flex flex-col items-center gap-1 rounded-md border px-2 py-2.5 text-xs font-medium transition-colors disabled:opacity-50",
+                        imageMode === opt.key
+                          ? "border-primary bg-primary/10 text-primary"
+                          : "border-border bg-background text-muted-foreground hover:bg-accent hover:text-foreground"
+                      )}
+                    >
+                      <Icon className="h-4 w-4" />
+                      <span className="text-center leading-tight">{opt.label}</span>
+                    </button>
+                  );
+                })}
               </div>
 
-              {generateImage && (
+              {imageMode === "upload" && (
+                <p className="text-xs text-muted-foreground">
+                  You&apos;ll add your image in the next step, once the draft is ready.
+                </p>
+              )}
+
+              {imageMode === "ai" && (
                 <div className="space-y-3">
                   <div className="space-y-1.5">
                     <p className="text-xs text-muted-foreground">Color theme</p>
@@ -146,6 +178,7 @@ export default function GenerateForm({
                           onClick={() => setColorTheme(t.key)}
                           disabled={generating}
                           aria-pressed={colorTheme === t.key}
+                          title={t.note}
                           className={cn(
                             "flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-50",
                             colorTheme === t.key
@@ -161,6 +194,11 @@ export default function GenerateForm({
                         </button>
                       ))}
                     </div>
+                    {COLOR_THEME_OPTIONS.find((t) => t.key === colorTheme)?.note && (
+                      <p className="text-xs text-muted-foreground">
+                        {COLOR_THEME_OPTIONS.find((t) => t.key === colorTheme)?.note}
+                      </p>
+                    )}
                   </div>
 
                   <div className="space-y-1">

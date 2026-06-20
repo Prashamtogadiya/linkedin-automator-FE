@@ -55,16 +55,30 @@ api.interceptors.response.use(
 // ---------------------------------------------------------------------------
 export type PostStatus = "PUBLISHED" | "DRAFT" | "FAILED" | "SCHEDULED";
 export type GenerateMode = "quick" | "detailed";
-export type ColorTheme = "dark_tech" | "dark_gold" | "light_blue" | "pastel_purple" | "editorial" | "warm_cream";
+export type ColorTheme =
+  | "dark_tech"
+  | "dark_gold"
+  | "light_blue"
+  | "pastel_purple"
+  | "editorial"
+  | "warm_cream"
+  | "sketch_notes"
+  | "cartoon_doodle";
 
-export const COLOR_THEME_OPTIONS: { key: ColorTheme; name: string; bg: string; accent: string }[] = [
-  { key: "dark_tech",     name: "Dark Tech",      bg: "#0b1220", accent: "#38bdf8" },
-  { key: "dark_gold",     name: "Dark Gold",      bg: "#0a0a0a", accent: "#f5a623" },
-  { key: "light_blue",    name: "Light Blue",     bg: "#f0f8ff", accent: "#1565c0" },
-  { key: "pastel_purple", name: "Pastel Purple",  bg: "#f5f0ff", accent: "#7c3aed" },
-  { key: "editorial",     name: "Editorial",      bg: "#fafaf5", accent: "#dc2626" },
-  { key: "warm_cream",    name: "Warm Cream",     bg: "#fef9e7", accent: "#d97706" },
+export const COLOR_THEME_OPTIONS: { key: ColorTheme; name: string; bg: string; accent: string; note?: string }[] = [
+  { key: "dark_tech",      name: "Dark Tech",      bg: "#0b1220", accent: "#38bdf8" },
+  { key: "dark_gold",      name: "Dark Gold",      bg: "#0a0a0a", accent: "#f5a623" },
+  { key: "light_blue",     name: "Light Blue",     bg: "#f0f8ff", accent: "#1565c0" },
+  { key: "pastel_purple",  name: "Pastel Purple",  bg: "#f5f0ff", accent: "#7c3aed" },
+  { key: "editorial",      name: "Editorial",      bg: "#fafaf5", accent: "#dc2626" },
+  { key: "warm_cream",     name: "Warm Cream",     bg: "#fef9e7", accent: "#d97706" },
+  { key: "sketch_notes",   name: "Sketch Notes",   bg: "#fdfcf7", accent: "#2563eb", note: "Hand-drawn doodle · crisp text" },
+  { key: "cartoon_doodle", name: "Cartoon Doodle", bg: "#ffffff", accent: "#16a34a", note: "Illustrated cartoon · AI-drawn, may garble text" },
 ];
+
+/** Accept + size hint for the "upload your own image" flow (mirrors backend limits). */
+export const IMAGE_UPLOAD_ACCEPT = "image/jpeg,image/png,image/gif,image/webp";
+export const IMAGE_UPLOAD_HINT = "JPG, PNG, GIF or WEBP · up to 12MB";
 
 export interface UserInfo {
   userId: string;
@@ -283,6 +297,22 @@ export async function regenerateImage(
   const res = await api.post<ApiEnvelope<RegenerateImageResult>>(
     `/agent/${postId}/regenerate-image`,
     { ...(colorTheme ? { colorTheme } : {}), ...(brandHandle !== undefined ? { brandHandle } : {}) }
+  );
+  return res.data.data;
+}
+
+/**
+ * Uploads the user's own image for a post (multipart). The backend normalizes
+ * it for the LinkedIn Images API (format + pixel cap), stores it on Drive, and
+ * swaps it onto the post. Returns the new image fields.
+ */
+export async function uploadPostImage(postId: string, file: File): Promise<RegenerateImageResult> {
+  const form = new FormData();
+  form.append("image", file);
+  // Let the browser/axios set the multipart boundary header automatically.
+  const res = await api.post<ApiEnvelope<RegenerateImageResult>>(
+    `/agent/${postId}/upload-image`,
+    form
   );
   return res.data.data;
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -13,11 +13,14 @@ import {
   publishPost,
   schedulePost,
   regenerateImage,
+  uploadPostImage,
   imageProxyUrl,
   getApiErrorMessage,
   type Post,
   type ColorTheme,
   COLOR_THEME_OPTIONS,
+  IMAGE_UPLOAD_ACCEPT,
+  IMAGE_UPLOAD_HINT,
 } from "@/lib/api";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
@@ -32,6 +35,7 @@ import {
   Hash,
   Image as ImageIcon,
   RefreshCw,
+  Upload,
 } from "lucide-react";
 
 interface PostReviewEditorProps {
@@ -59,9 +63,13 @@ export default function PostReviewEditor({ draft, onDone, onDiscard }: PostRevie
   );
   const [includeImage, setIncludeImage] = useState(draft.includeImage);
   const [imageRegenerating, setImageRegenerating] = useState(false);
+  const [imageUploading, setImageUploading] = useState(false);
   const [selectedTheme, setSelectedTheme] = useState<ColorTheme>(draft.colorTheme ?? "dark_tech");
   const [brandHandle, setBrandHandle] = useState(draft.brandHandle ?? "");
   const [showThemePicker, setShowThemePicker] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const imageBusy = imageRegenerating || imageUploading;
 
   const wordCount = content.trim() ? content.trim().split(/\s+/).length : 0;
 
@@ -104,6 +112,24 @@ export default function PostReviewEditor({ draft, onDone, onDiscard }: PostRevie
       setError(getApiErrorMessage(e));
     } finally {
       setImageRegenerating(false);
+    }
+  };
+
+  const handleUploadImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // let the user re-pick the same file later
+    if (!file) return;
+    setImageUploading(true);
+    setShowThemePicker(false);
+    setError(null);
+    try {
+      const result = await uploadPostImage(draft.id, file);
+      setImageUrl(imageProxyUrl(result.imageGoogleDriveId));
+      setIncludeImage(true);
+    } catch (err) {
+      setError(getApiErrorMessage(err));
+    } finally {
+      setImageUploading(false);
     }
   };
 
@@ -172,22 +198,42 @@ export default function PostReviewEditor({ draft, onDone, onDiscard }: PostRevie
               <ImageIcon className="h-3.5 w-3.5" />
               Cover image
             </Label>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2">
               {imageUrl && (
-                <div className="flex items-center gap-2">
+                <div className="mr-1 flex items-center gap-2">
                   <span className="text-xs text-muted-foreground">Include</span>
                   <Switch
                     checked={includeImage}
                     onCheckedChange={setIncludeImage}
-                    disabled={busy !== null || imageRegenerating}
+                    disabled={busy !== null || imageBusy}
                   />
                 </div>
               )}
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept={IMAGE_UPLOAD_ACCEPT}
+                onChange={handleUploadImage}
+                className="hidden"
+              />
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={busy !== null || imageBusy}
+              >
+                {imageUploading ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Upload className="h-3.5 w-3.5" />
+                )}
+                Upload
+              </Button>
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => setShowThemePicker((p) => !p)}
-                disabled={busy !== null || imageRegenerating}
+                disabled={busy !== null || imageBusy}
               >
                 {imageRegenerating ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -260,7 +306,16 @@ export default function PostReviewEditor({ draft, onDone, onDiscard }: PostRevie
             </div>
           ) : (
             <p className="text-xs text-muted-foreground">
-              No image generated yet. Click &quot;Generate image&quot; to create one with AI.
+              No image yet. Generate one with AI, or{" "}
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={busy !== null || imageBusy}
+                className="font-medium text-primary underline-offset-2 hover:underline disabled:opacity-50"
+              >
+                upload your own
+              </button>{" "}
+              <span className="text-muted-foreground/80">({IMAGE_UPLOAD_HINT}).</span>
             </p>
           )}
         </div>
