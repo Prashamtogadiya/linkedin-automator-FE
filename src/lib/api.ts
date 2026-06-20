@@ -92,6 +92,7 @@ export interface RawPost {
   includeImage?: boolean;
   colorTheme?: ColorTheme;
   brandHandle?: string | null;
+  aiCostUsd?: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -114,6 +115,7 @@ export interface Post {
   includeImage: boolean;
   colorTheme: ColorTheme;
   brandHandle: string | null;
+  aiCostUsd: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -121,6 +123,15 @@ export interface Post {
 export interface TrendingTopic {
   title: string;
   angle: string;
+}
+
+export type TrendingSource = "live" | "cache" | "fallback";
+
+export interface TrendingResult {
+  topics: TrendingTopic[];
+  /** live = fetched now · cache = real topics from <24h · fallback = evergreen (fetch failed) */
+  source: TrendingSource;
+  fetchedAt: string | null;
 }
 
 interface ApiEnvelope<T> {
@@ -160,6 +171,7 @@ export function normalisePost(raw: RawPost): Post {
     includeImage: raw.includeImage ?? false,
     colorTheme: raw.colorTheme ?? "dark_tech",
     brandHandle: raw.brandHandle ?? null,
+    aiCostUsd: raw.aiCostUsd ?? 0,
     createdAt: raw.createdAt,
     updatedAt: raw.updatedAt,
   };
@@ -209,11 +221,15 @@ export async function logout(): Promise<void> {
 // ---------------------------------------------------------------------------
 // Trending
 // ---------------------------------------------------------------------------
-export async function fetchTrending(force = false): Promise<TrendingTopic[]> {
-  const res = await api.get<ApiEnvelope<TrendingTopic[]>>(
-    `/agent/trending${force ? "?refresh=true" : ""}`
-  );
-  return res.data.data;
+export async function fetchTrending(force = false): Promise<TrendingResult> {
+  const res = await api.get<
+    ApiEnvelope<TrendingTopic[]> & { source?: TrendingSource; fetchedAt?: string }
+  >(`/agent/trending${force ? "?refresh=true" : ""}`);
+  return {
+    topics: res.data.data ?? [],
+    source: res.data.source ?? "live",
+    fetchedAt: res.data.fetchedAt ?? null,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -320,4 +336,34 @@ export async function fetchHistory(status?: PostStatus): Promise<Post[]> {
 export async function fetchQueue(): Promise<Post[]> {
   const res = await api.get<ApiEnvelope<RawPost[]>>("/agent/queue");
   return res.data.data.map(normalisePost);
+}
+
+// ---------------------------------------------------------------------------
+// Shared Claude/Anthropic credit (one API key for the whole app)
+// ---------------------------------------------------------------------------
+export interface CreditStatus {
+  startingCreditUsd: number;
+  totalSpentUsd: number;
+  /** null when no starting credit has been set (remaining unknown). */
+  remainingUsd: number | null;
+  totalInputTokens: number;
+  totalOutputTokens: number;
+  totalTokens: number;
+  totalCalls: number;
+  totalPosts: number;
+  avgCostPerPostUsd: number;
+  updatedAt?: string;
+}
+
+export async function fetchCredit(): Promise<CreditStatus> {
+  const res = await api.get<ApiEnvelope<CreditStatus>>("/credit");
+  return res.data.data;
+}
+
+/** Sets the prepaid credit loaded onto the key (so "remaining" can be shown). */
+export async function setStartingCredit(startingCreditUsd: number): Promise<CreditStatus> {
+  const res = await api.post<ApiEnvelope<CreditStatus>>("/credit/starting", {
+    startingCreditUsd,
+  });
+  return res.data.data;
 }

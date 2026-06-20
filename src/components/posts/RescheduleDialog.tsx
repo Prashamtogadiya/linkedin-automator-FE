@@ -2,8 +2,8 @@
 
 import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { DateTimePicker } from "@/components/ui/date-time-picker";
 import {
   Dialog,
   DialogContent,
@@ -22,27 +22,26 @@ interface RescheduleDialogProps {
   description?: string;
 }
 
-function toLocalInput(iso: string | null): string {
-  const base = iso ? new Date(iso) : new Date(Date.now() + 60 * 60 * 1000);
-  const off = base.getTimezoneOffset() * 60000;
-  return new Date(base.getTime() - off).toISOString().slice(0, 16);
+function initialDate(iso: string | null): Date {
+  return iso ? new Date(iso) : new Date(Date.now() + 60 * 60 * 1000);
 }
 
-function minDateTime(): string {
-  const d = new Date(Date.now() + 60 * 1000);
-  const off = d.getTimezoneOffset() * 60000;
-  return new Date(d.getTime() - off).toISOString().slice(0, 16);
-}
-
-export default function RescheduleDialog({ current, onConfirm, onClose, title = "Reschedule post", description = "Pick a new date and time to publish." }: RescheduleDialogProps) {
-  const [value, setValue] = useState(toLocalInput(current));
+export default function RescheduleDialog({
+  current,
+  onConfirm,
+  onClose,
+  title = "Reschedule post",
+  description = "Pick a new date and time to publish.",
+}: RescheduleDialogProps) {
+  const [value, setValue] = useState<Date | null>(initialDate(current));
   const [busy, setBusy] = useState(false);
+  const minDate = new Date(Date.now() + 60 * 1000);
 
   const confirm = async () => {
     if (!value) return;
     setBusy(true);
     try {
-      await onConfirm(new Date(value).toISOString());
+      await onConfirm(value.toISOString());
       onClose();
     } finally {
       setBusy(false);
@@ -58,14 +57,13 @@ export default function RescheduleDialog({ current, onConfirm, onClose, title = 
         </DialogHeader>
 
         <div className="space-y-1.5">
-          <Label htmlFor="reschedule-at">Publish at</Label>
-          <Input
-            id="reschedule-at"
-            type="datetime-local"
+          <Label>Publish at</Label>
+          <DateTimePicker
             value={value}
-            min={minDateTime()}
-            onChange={(e) => setValue(e.target.value)}
+            onChange={setValue}
+            minDate={minDate}
             disabled={busy}
+            modal
           />
         </div>
 

@@ -23,6 +23,7 @@ import { ThemeSwitcher } from "@/components/theme/theme-switcher";
 import { Brand } from "./Brand";
 import { NavLinks } from "./NavLinks";
 import { LinkedInStatus } from "./LinkedInStatus";
+import { CreditBadge } from "./CreditBadge";
 import type { UserInfo } from "@/lib/api";
 
 interface TopbarProps {
@@ -73,6 +74,7 @@ export default function Topbar({ user, onLogout, onLinkLinkedIn }: TopbarProps) 
       </div>
 
       <div className="ml-auto flex items-center gap-2">
+        <CreditBadge />
         <ThemeSwitcher />
 
         <DropdownMenu>

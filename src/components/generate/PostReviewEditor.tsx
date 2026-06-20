@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -39,12 +40,6 @@ interface PostReviewEditorProps {
   onDiscard: () => void;
 }
 
-function minDateTime(): string {
-  const d = new Date(Date.now() + 60 * 1000);
-  const off = d.getTimezoneOffset() * 60000;
-  return new Date(d.getTime() - off).toISOString().slice(0, 16);
-}
-
 function buildFinalContent(content: string, hashtagsText: string): string {
   const tags = hashtagsText.trim();
   return tags ? `${content}\n\n${tags}` : content;
@@ -56,7 +51,7 @@ export default function PostReviewEditor({ draft, onDone, onDiscard }: PostRevie
     draft.hashtags && draft.hashtags.length > 0 ? draft.hashtags.join(" ") : ""
   );
   const [scheduleMode, setScheduleMode] = useState(false);
-  const [scheduledAt, setScheduledAt] = useState("");
+  const [scheduledAt, setScheduledAt] = useState<Date | null>(null);
   const [busy, setBusy] = useState<"publish" | "schedule" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [imageUrl, setImageUrl] = useState<string | null>(
@@ -88,7 +83,7 @@ export default function PostReviewEditor({ draft, onDone, onDiscard }: PostRevie
     setError(null);
     setBusy("schedule");
     try {
-      await schedulePost(draft.id, new Date(scheduledAt).toISOString(), buildFinalContent(content, hashtagsText));
+      await schedulePost(draft.id, scheduledAt.toISOString(), buildFinalContent(content, hashtagsText));
       onDone("scheduled");
     } catch (e) {
       setError(getApiErrorMessage(e));
@@ -282,16 +277,14 @@ export default function PostReviewEditor({ draft, onDone, onDiscard }: PostRevie
 
         {scheduleMode && (
           <div className="space-y-1.5 rounded-lg border bg-muted/40 p-3">
-            <Label htmlFor="schedule-at" className="flex items-center gap-1.5">
+            <Label className="flex items-center gap-1.5">
               <Clock className="h-3.5 w-3.5" />
               Publish at
             </Label>
-            <Input
-              id="schedule-at"
-              type="datetime-local"
+            <DateTimePicker
               value={scheduledAt}
-              min={minDateTime()}
-              onChange={(e) => setScheduledAt(e.target.value)}
+              onChange={setScheduledAt}
+              minDate={new Date(Date.now() + 60 * 1000)}
               disabled={busy !== null}
             />
           </div>

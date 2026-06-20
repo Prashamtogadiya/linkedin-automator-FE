@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, useCallback } from "react";
-import { fetchTrending, type TrendingTopic } from "@/lib/api";
+import { fetchTrending, type TrendingTopic, type TrendingSource } from "@/lib/api";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -12,8 +12,20 @@ interface TrendingTopicsProps {
   onPick: (topic: string) => void;
 }
 
+function relativeTime(iso: string | null): string {
+  if (!iso) return "";
+  const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.round(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  return `${Math.round(hrs / 24)}d ago`;
+}
+
 export default function TrendingTopics({ onPick }: TrendingTopicsProps) {
   const [topics, setTopics] = useState<TrendingTopic[]>([]);
+  const [source, setSource] = useState<TrendingSource>("live");
+  const [fetchedAt, setFetchedAt] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -22,7 +34,9 @@ export default function TrendingTopics({ onPick }: TrendingTopicsProps) {
       if (force) setRefreshing(true);
       else setLoading(true);
       const data = await fetchTrending(force);
-      setTopics(data);
+      setTopics(data.topics);
+      setSource(data.source);
+      setFetchedAt(data.fetchedAt);
     } catch (err) {
       console.error("Failed to load trending:", err);
     } finally {
@@ -44,7 +58,17 @@ export default function TrendingTopics({ onPick }: TrendingTopicsProps) {
           </div>
           <div>
             <p className="text-sm font-semibold text-foreground">Trending in software engineering</p>
-            <p className="text-xs text-muted-foreground">AI-researched · pick one to autofill</p>
+            {source === "fallback" ? (
+              <p className="flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-500">
+                <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                Evergreen fallback — couldn&apos;t fetch live topics
+              </p>
+            ) : (
+              <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                AI-researched{fetchedAt ? ` · updated ${relativeTime(fetchedAt)}` : ""}
+              </p>
+            )}
           </div>
         </div>
         <Button
