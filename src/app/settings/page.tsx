@@ -3,7 +3,14 @@
 import React from "react";
 import { useTheme } from "next-themes";
 import { useAuth } from "@/hooks/useAuth";
-import { useAccent, ACCENTS, type Accent } from "@/components/theme/theme-provider";
+import {
+  useAccent,
+  useSurface,
+  ACCENTS,
+  SURFACES,
+  type Accent,
+  type Surface,
+} from "@/components/theme/theme-provider";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -21,6 +28,7 @@ import {
   Link2,
   CheckCircle2,
   LogOut,
+  Layers,
 } from "lucide-react";
 
 const MODES = [
@@ -37,6 +45,15 @@ const ACCENT_SWATCH: Record<Accent, string> = {
   yellow: "bg-[hsl(45_93%_47%)]",
 };
 
+const SURFACE_SWATCH: Record<Surface, { className: string; label: string }> = {
+  midnight: { className: "bg-[hsl(222_40%_12%)]", label: "Midnight" },
+  slate: { className: "bg-[hsl(215_25%_20%)]", label: "Slate" },
+  graphite: { className: "bg-[hsl(240_5%_18%)]", label: "Graphite" },
+  obsidian: { className: "bg-[hsl(0_0%_6%)]", label: "Obsidian" },
+  ocean: { className: "bg-[hsl(200_40%_14%)]", label: "Ocean" },
+  plum: { className: "bg-[hsl(270_30%_16%)]", label: "Plum" },
+};
+
 function initials(name?: string): string {
   if (!name) return "U";
   return name.split(" ").map((n) => n[0]).slice(0, 2).join("").toUpperCase();
@@ -46,6 +63,7 @@ export default function SettingsPage() {
   const { user, logout, linkLinkedIn } = useAuth();
   const { theme, setTheme } = useTheme();
   const { accent, setAccent } = useAccent();
+  const { surface, setSurface } = useSurface();
   const [mounted, setMounted] = React.useState(false);
   React.useEffect(() => setMounted(true), []);
 
@@ -163,6 +181,44 @@ export default function SettingsPage() {
               ))}
             </div>
             <p className="text-xs capitalize text-muted-foreground">Selected: {accent}</p>
+          </div>
+
+          <div className="space-y-2">
+            <Label className="flex items-center gap-2">
+              <Layers className="h-4 w-4" />
+              Dark surface
+            </Label>
+            <p className="text-xs text-muted-foreground">
+              Neutral tint used in dark mode. Switch to dark to preview.
+            </p>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:max-w-md">
+              {SURFACES.map((s) => {
+                const active = mounted && surface === s;
+                return (
+                  <button
+                    key={s}
+                    onClick={() => setSurface(s)}
+                    aria-label={`${SURFACE_SWATCH[s].label} surface`}
+                    className={cn(
+                      "flex items-center gap-2 rounded-lg border p-2.5 text-sm font-medium transition-colors",
+                      active
+                        ? "border-primary bg-primary/5 text-foreground"
+                        : "border-border text-muted-foreground hover:bg-accent hover:text-foreground"
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-border/60",
+                        SURFACE_SWATCH[s].className
+                      )}
+                    >
+                      {active && <Check className="h-3.5 w-3.5 text-white drop-shadow" />}
+                    </span>
+                    {SURFACE_SWATCH[s].label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </CardContent>
       </Card>

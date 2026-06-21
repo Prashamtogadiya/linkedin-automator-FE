@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { imageProxyUrl, type Post } from "@/lib/api";
+import { imageProxyUrl, linkedinPostUrl, type Post } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -21,6 +21,7 @@ import {
   Trash2,
   Pencil,
   Image as ImageIcon,
+  ExternalLink,
 } from "lucide-react";
 
 interface PostTableProps {
@@ -223,10 +224,21 @@ export default function PostTable({
 
                 <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
                   <span>Created {fmt(post.createdAt)}</span>
-                  {post.linkedinPostId && (
-                    <span className="font-mono">LinkedIn: {post.linkedinPostId}</span>
-                  )}
                 </div>
+
+                {/* View published post on LinkedIn (native likes/comments/impressions live there) */}
+                {post.status === "PUBLISHED" && post.linkedinPostId && (
+                  <Button asChild variant="outline" size="sm" className="w-fit">
+                    <a
+                      href={linkedinPostUrl(post.linkedinPostId)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                      View on LinkedIn
+                    </a>
+                  </Button>
+                )}
 
                 {/* Actions */}
                 <div className="flex flex-wrap gap-2 pt-1">

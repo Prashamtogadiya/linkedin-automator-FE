@@ -207,6 +207,11 @@ export function normalisePost(raw: RawPost): Post {
   };
 }
 
+/** Public LinkedIn permalink for a published post URN (opens native stats on LinkedIn). */
+export function linkedinPostUrl(urn: string): string {
+  return `https://www.linkedin.com/feed/update/${encodeURIComponent(urn)}`;
+}
+
 // ---------------------------------------------------------------------------
 // Auth API
 // ---------------------------------------------------------------------------
