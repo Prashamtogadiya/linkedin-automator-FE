@@ -315,6 +315,18 @@ export async function generateDraft(body: GenerateBody): Promise<Post> {
   return normalisePost(res.data.data);
 }
 
+/** Creates a DRAFT post from hand-written content (Prompt Studio) — no AI pipeline. */
+export async function createManualPost(body: {
+  content: string;
+  topic?: string;
+  hashtags?: string[];
+  colorTheme?: ColorTheme;
+  brandHandle?: string;
+}): Promise<Post> {
+  const res = await api.post<ApiEnvelope<RawPost>>("/agent/manual", body);
+  return normalisePost(res.data.data);
+}
+
 export async function publishPost(
   postId: string,
   content?: string,
@@ -434,7 +446,8 @@ export type TransformAction =
   | "add_cta"
   | "fix_grammar"
   | "professional"
-  | "casual";
+  | "casual"
+  | "format";
 
 /** Generates scroll-stopping opening lines for a topic. */
 export async function generateHooks(
@@ -467,11 +480,14 @@ export async function transformText(
 // ---------------------------------------------------------------------------
 // Carousel (multi-slide document posts)
 // ---------------------------------------------------------------------------
+export type CaptionLength = "short" | "detailed";
+
 export interface CarouselGenerateBody {
   topic: string;
   brief?: string;
   slideCount?: number;
   slideStyle?: SlideStyle;
+  captionLength?: CaptionLength;
   colorTheme?: ColorTheme;
   brandHandle?: string;
   provider?: AiProvider;

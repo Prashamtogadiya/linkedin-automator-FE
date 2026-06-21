@@ -30,6 +30,7 @@ import {
   Sparkles,
   Plus,
   Undo2,
+  AlignLeft,
 } from "lucide-react";
 
 interface AiTextToolsProps {
@@ -41,8 +42,9 @@ interface AiTextToolsProps {
 }
 
 const PRIMARY: { action: TransformAction; label: string; icon: React.ElementType }[] = [
-  { action: "shorten", label: "Shorten", icon: Scissors },
+  { action: "format", label: "Format", icon: AlignLeft },
   { action: "punch_up", label: "Punch up", icon: Zap },
+  { action: "shorten", label: "Shorten", icon: Scissors },
   { action: "add_cta", label: "Add CTA", icon: MessageSquarePlus },
   { action: "fix_grammar", label: "Fix grammar", icon: SpellCheck },
 ];

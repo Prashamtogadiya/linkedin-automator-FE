@@ -23,6 +23,7 @@ import {
   type Slide,
   type ColorTheme,
   type SlideStyle,
+  type CaptionLength,
   type AiProvider,
 } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -48,6 +49,11 @@ const SLIDE_STYLES: { key: SlideStyle; label: string; sub: string; icon: React.E
   { key: "image", label: "Image slides", sub: "AI-generated visual per slide", icon: ImageIcon },
 ];
 
+const CAPTION_LENGTHS: { key: CaptionLength; label: string; sub: string }[] = [
+  { key: "short", label: "Short", sub: "2-4 lines — pure hook" },
+  { key: "detailed", label: "A bit more", sub: "One extra line of context" },
+];
+
 const PROVIDERS: { key: AiProvider; label: string; sub: string; icon: React.ElementType }[] = [
   { key: "free", label: "Free (Groq)", sub: "No credit used", icon: Cpu },
   { key: "claude", label: "Claude", sub: "Best quality, uses credit", icon: Gem },
@@ -58,6 +64,7 @@ export default function CarouselPage() {
   const [brief, setBrief] = React.useState("");
   const [slideCount, setSlideCount] = React.useState(6);
   const [slideStyle, setSlideStyle] = React.useState<SlideStyle>("text");
+  const [captionLength, setCaptionLength] = React.useState<CaptionLength>("short");
   const [provider, setProvider] = React.useState<AiProvider>("free");
   const [colorTheme, setColorTheme] = React.useState<ColorTheme>("dark_tech");
   const [brandHandle, setBrandHandle] = React.useState("");
@@ -87,6 +94,7 @@ export default function CarouselPage() {
         ...(brief.trim() ? { brief: brief.trim() } : {}),
         slideCount,
         slideStyle,
+        captionLength,
         colorTheme,
         ...(brandHandle.trim() ? { brandHandle: brandHandle.trim() } : {}),
         provider,
@@ -114,6 +122,7 @@ export default function CarouselPage() {
         ...(brief.trim() ? { brief: brief.trim() } : {}),
         slideCount,
         slideStyle,
+        captionLength,
         colorTheme,
         ...(brandHandle.trim() ? { brandHandle: brandHandle.trim() } : {}),
         provider,
@@ -271,6 +280,31 @@ export default function CarouselPage() {
                   Each slide is rendered as an AI image — generation takes longer and (on Claude) uses credit.
                 </p>
               )}
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>Caption length</Label>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {CAPTION_LENGTHS.map((cl) => {
+                  const active = captionLength === cl.key;
+                  return (
+                    <button
+                      key={cl.key}
+                      type="button"
+                      onClick={() => setCaptionLength(cl.key)}
+                      disabled={generating}
+                      className={cn(
+                        "flex flex-col items-start gap-0.5 rounded-lg border p-3 text-left transition-colors disabled:opacity-50",
+                        active ? "border-primary bg-primary/5" : "border-border hover:bg-accent"
+                      )}
+                    >
+                      <span className="text-sm font-medium text-foreground">{cl.label}</span>
+                      <span className="text-xs text-muted-foreground">{cl.sub}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-xs text-muted-foreground">Only the caption above the document — slide content is unchanged.</p>
             </div>
 
             <div className="space-y-1.5">

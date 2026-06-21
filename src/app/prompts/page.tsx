@@ -8,10 +8,25 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { COLOR_THEME_OPTIONS, IMAGE_UPLOAD_ACCEPT, IMAGE_UPLOAD_HINT, type ColorTheme } from "@/lib/api";
+import { DateTimePicker } from "@/components/ui/date-time-picker";
+import {
+  COLOR_THEME_OPTIONS,
+  IMAGE_UPLOAD_ACCEPT,
+  IMAGE_UPLOAD_HINT,
+  createManualPost,
+  publishPost,
+  schedulePost,
+  uploadPostImage,
+  getApiErrorMessage,
+  type ColorTheme,
+} from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { Wand2, Copy, Check, ExternalLink, ClipboardList, ImageIcon, Eye, Upload, X } from "lucide-react";
+import {
+  Wand2, Copy, Check, ExternalLink, ClipboardList, ImageIcon, Eye, Upload, X,
+  Send, CalendarClock, Clock, Loader2,
+} from "lucide-react";
 import LinkedInPreview from "@/components/generate/LinkedInPreview";
+import AiTextTools from "@/components/generate/AiTextTools";
 
 // Standalone, 100% client-side prompt builder. Uses NO backend, NO credit — it
 // just assembles copy-paste prompts you run yourself on claude.ai (or any image
@@ -116,7 +131,7 @@ const THEME_SVG_STYLE: Partial<Record<ColorTheme, string>> = {
 // converter to rasterize the SVG to PNG. cartoon_doodle → diffusion generators.
 const SVG_SITES: { label: string; url: string }[] = [
   { label: "claude.ai (writes the SVG)", url: "https://claude.ai/new" },
-  { label: "SVG → PNG converter", url: "https://svgtopng.com" },
+  { label: "SVG → PNG converter", url: "https://cloudconvert.com/svg-to-png" },
 ];
 const DIFFUSION_SITES: { label: string; url: string }[] = [
   { label: "FLUX.1 (HF)", url: "https://huggingface.co/spaces/black-forest-labs/FLUX.1-schnell" },
@@ -185,6 +200,7 @@ Zone 4 — FEATURE CARDS (y 808-1158):
 
 Zone 5 — KEYWORD PILLS (y 1178-1248):
   - Row of 4-6 pills. Each pill: rounded rect (rx=18, height=36px) + centered text (font-size 16px). Max label 13 chars (abbreviate). Pill width = char_count*9 + 24px. Space pills 12px apart starting at x=64.
+  - PILL CONTRAST (mandatory): fill each pill with the theme's accent at LOW opacity (~0.12) or the theme card fill, with a 1px accent stroke, and set the pill TEXT to the theme's dark heading color. NEVER fill a pill with a solid dark/near-black color — that hides its text. The label must always be clearly legible against the pill fill (light fill → dark text; if a pill is intentionally a solid accent, use white text). No black-on-black.
 
 Zone 6 — FOOTER BAR (y 1268-1360):
   - Full-width accent rect (height 52px, rx=0 or rx=8). Short takeaway sentence + 2-3 hashtags inline. Font-size 18-20px. Text vertically centered: y_text = 1268 + 30 = 1298.
@@ -202,11 +218,12 @@ TEXT — no overlap, no overflow:
 - Estimate line width: font-size(px) * 0.55 * char_count = width in px. A 440px column at 20px fits ~40 chars.
 - Card text budget before placing: title (26px * 1-2 lines = 30-60px) + caption (19px * 1-2 lines = 24-46px) + icon (50px) + padding (top 16px + between 10px + bottom 16px) = target 146-198px. Size card accordingly.
 - Minimum gap between any two sibling elements: 8px vertical, 10px horizontal.
-- Arrow labels: position them midway along the arrow line, offset 12px above or below the line so they never overlap the line or adjacent cards.
+- Arrow labels: position them midway along the arrow line, offset 12px above or below the line so they never overlap the line or adjacent cards. Keep >= 10px clear of every box; if the arrow is too short to fit the label with that clearance, shorten the label (<= 12 chars) or drop it. A label must never sit on top of a box or another label.
 - NO element may overlap another element. If in doubt, reduce font size or trim text rather than allowing overlap.
 
 HARD RULES:
 - For EVERY element verify: x >= 64, x+width <= 1136, y >= zone_start, y+height <= zone_end.
+- CONTRAST: every <text> must strongly contrast the fill DIRECTLY behind it — never dark text on a dark fill or light text on a light fill. This includes pills, chips, the footer bar and callout boxes. If a fill is dark, the text on it is light; if a fill is light, the text is dark.
 - No invented statistics. Use the key-idea callout when a real metric is not obvious.
 - Rich but not cluttered. Grid-aligned. Breathing whitespace between all elements.
 - All <defs> content declared once, at the very top inside <defs>, with unique IDs.
@@ -364,6 +381,11 @@ export default function PromptsPage() {
   const [pvCaption, setPvCaption] = React.useState("");
   const [pvHashtags, setPvHashtags] = React.useState("");
   const [pvImageUrl, setPvImageUrl] = React.useState<string | null>(null);
+  const [pvImageFile, setPvImageFile] = React.useState<File | null>(null);
+  const captionRef = React.useRef<HTMLTextAreaElement>(null);
+  const [pvBusy, setPvBusy] = React.useState<"publish" | "schedule" | null>(null);
+  const [scheduleMode, setScheduleMode] = React.useState(false);
+  const [scheduledAt, setScheduledAt] = React.useState<Date | null>(null);
 
   // Split the hashtag box on whitespace/commas; normalize each to start with "#".
   const pvTags = React.useMemo(
@@ -381,13 +403,78 @@ export default function PromptsPage() {
     if (!file) return;
     if (pvImageUrl) URL.revokeObjectURL(pvImageUrl);
     setPvImageUrl(URL.createObjectURL(file));
+    setPvImageFile(file);
   };
   const clearImage = () => {
     if (pvImageUrl) URL.revokeObjectURL(pvImageUrl);
     setPvImageUrl(null);
+    setPvImageFile(null);
   };
   // Revoke the object URL on unmount to avoid a leak.
   React.useEffect(() => () => { if (pvImageUrl) URL.revokeObjectURL(pvImageUrl); }, [pvImageUrl]);
+
+  // Final post text = caption + hashtags (mirrors the app's review editor).
+  const finalContent = () => {
+    const tags = pvTags.join(" ");
+    const body = pvCaption.trim();
+    return tags ? `${body}\n\n${tags}` : body;
+  };
+
+  // Create a manual DRAFT (no AI/credit), attach the uploaded cover, return its id.
+  const createDraftWithImage = async (): Promise<string> => {
+    const post = await createManualPost({
+      content: pvCaption,
+      topic: topic.trim() || undefined,
+      hashtags: pvTags,
+      colorTheme,
+      brandHandle: brandHandle.trim() || undefined,
+    });
+    if (pvImageFile) await uploadPostImage(post.id, pvImageFile);
+    return post.id;
+  };
+
+  const handlePublish = async () => {
+    if (!pvCaption.trim()) { toast.error("Add a caption first"); return; }
+    setPvBusy("publish");
+    try {
+      const id = await createDraftWithImage();
+      await publishPost(id, finalContent(), !!pvImageFile);
+      toast.success("Published to LinkedIn");
+    } catch (e) {
+      toast.error("Publish failed", { description: getApiErrorMessage(e) });
+    } finally {
+      setPvBusy(null);
+    }
+  };
+
+  // Clear the whole preview (caption, hashtags, image, schedule) — lets you
+  // format + attach an image, discard it, and start fresh before publishing.
+  const discardPreview = () => {
+    if (pvImageUrl) URL.revokeObjectURL(pvImageUrl);
+    setPvCaption("");
+    setPvHashtags("");
+    setPvImageUrl(null);
+    setPvImageFile(null);
+    setScheduleMode(false);
+    setScheduledAt(null);
+    toast.success("Preview cleared");
+  };
+
+  const handleSchedule = async () => {
+    if (!pvCaption.trim()) { toast.error("Add a caption first"); return; }
+    if (!scheduledAt) { toast.error("Pick a date and time"); return; }
+    setPvBusy("schedule");
+    try {
+      const id = await createDraftWithImage();
+      await schedulePost(id, scheduledAt.toISOString(), finalContent());
+      toast.success("Scheduled");
+      setScheduleMode(false);
+    } catch (e) {
+      toast.error("Schedule failed", { description: getApiErrorMessage(e) });
+    } finally {
+      setPvBusy(null);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -550,10 +637,21 @@ export default function PromptsPage() {
                 <Label htmlFor="pv-caption">Caption</Label>
                 <Textarea
                   id="pv-caption"
+                  ref={captionRef}
                   placeholder="Paste the post text from Step 2…"
                   value={pvCaption}
                   onChange={(e) => setPvCaption(e.target.value)}
                   className="min-h-44 text-sm"
+                />
+                <p className="text-[11px] text-muted-foreground">
+                  Pasted text has no formatting — hit <span className="font-medium text-foreground">Format</span> to break it into punchy LinkedIn paragraphs, or use the other AI tools.
+                </p>
+                <AiTextTools
+                  value={pvCaption}
+                  onChange={setPvCaption}
+                  topic={topic}
+                  textareaRef={captionRef}
+                  disabled={pvBusy !== null}
                 />
               </div>
 
@@ -593,6 +691,59 @@ export default function PromptsPage() {
             <div className="flex justify-center lg:justify-start">
               <LinkedInPreview content={pvCaption} hashtags={pvTags} imageUrl={pvImageUrl} className="w-full" />
             </div>
+          </div>
+
+          {/* Publish / schedule straight to LinkedIn (needs a connected account). */}
+          {scheduleMode && (
+            <div className="space-y-1.5 rounded-lg border bg-muted/40 p-3">
+              <Label className="flex items-center gap-1.5">
+                <Clock className="h-3.5 w-3.5" />
+                Publish at
+              </Label>
+              <DateTimePicker
+                value={scheduledAt}
+                onChange={setScheduledAt}
+                minDate={new Date(Date.now() + 60 * 1000)}
+                disabled={pvBusy !== null}
+              />
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center gap-2 border-t pt-4">
+            {!scheduleMode ? (
+              <>
+                <Button onClick={handlePublish} disabled={pvBusy !== null || !pvCaption.trim()}>
+                  {pvBusy === "publish" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                  Publish now
+                </Button>
+                <Button variant="outline" onClick={() => setScheduleMode(true)} disabled={pvBusy !== null}>
+                  <CalendarClock className="h-4 w-4" />
+                  Schedule
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button onClick={handleSchedule} disabled={pvBusy !== null || !scheduledAt || !pvCaption.trim()}>
+                  {pvBusy === "schedule" ? <Loader2 className="h-4 w-4 animate-spin" /> : <CalendarClock className="h-4 w-4" />}
+                  Confirm schedule
+                </Button>
+                <Button variant="ghost" onClick={() => setScheduleMode(false)} disabled={pvBusy !== null}>
+                  Cancel
+                </Button>
+              </>
+            )}
+            <span className="text-xs text-muted-foreground">Posts to your connected LinkedIn account.</span>
+            {(pvCaption.trim() || pvImageFile || pvHashtags.trim()) && (
+              <Button
+                variant="ghost"
+                onClick={discardPreview}
+                disabled={pvBusy !== null}
+                className="ml-auto text-muted-foreground"
+              >
+                <X className="h-4 w-4" />
+                Discard
+              </Button>
+            )}
           </div>
         </CardContent>
       </Card>
