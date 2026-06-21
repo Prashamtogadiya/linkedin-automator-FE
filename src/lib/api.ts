@@ -55,6 +55,22 @@ api.interceptors.response.use(
 // ---------------------------------------------------------------------------
 export type PostStatus = "PUBLISHED" | "DRAFT" | "FAILED" | "SCHEDULED";
 export type GenerateMode = "quick" | "detailed";
+
+/** Which AI backend generates content/images. 'free' = Groq, 'claude' = Anthropic. */
+export type AiProvider = "claude" | "free";
+
+const AI_PROVIDER_KEY = "ai_provider";
+
+/** Reads the user's chosen AI provider (persisted across sessions). Defaults to free. */
+export function getAiProvider(): AiProvider {
+  if (typeof window === "undefined") return "free";
+  return window.localStorage.getItem(AI_PROVIDER_KEY) === "claude" ? "claude" : "free";
+}
+
+/** Persists the user's chosen AI provider. */
+export function setAiProvider(p: AiProvider): void {
+  if (typeof window !== "undefined") window.localStorage.setItem(AI_PROVIDER_KEY, p);
+}
 export type ColorTheme =
   | "dark_tech"
   | "dark_gold"
@@ -257,6 +273,7 @@ export interface GenerateBody {
   generateImage?: boolean;
   colorTheme?: ColorTheme;
   brandHandle?: string;
+  provider?: AiProvider;
 }
 
 export async function generateDraft(body: GenerateBody): Promise<Post> {
@@ -292,11 +309,16 @@ export interface RegenerateImageResult {
 export async function regenerateImage(
   postId: string,
   colorTheme?: ColorTheme,
-  brandHandle?: string | null
+  brandHandle?: string | null,
+  provider?: AiProvider
 ): Promise<RegenerateImageResult> {
   const res = await api.post<ApiEnvelope<RegenerateImageResult>>(
     `/agent/${postId}/regenerate-image`,
-    { ...(colorTheme ? { colorTheme } : {}), ...(brandHandle !== undefined ? { brandHandle } : {}) }
+    {
+      ...(colorTheme ? { colorTheme } : {}),
+      ...(brandHandle !== undefined ? { brandHandle } : {}),
+      ...(provider ? { provider } : {}),
+    }
   );
   return res.data.data;
 }

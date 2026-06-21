@@ -16,6 +16,7 @@ import {
   uploadPostImage,
   imageProxyUrl,
   getApiErrorMessage,
+  getAiProvider,
   type Post,
   type ColorTheme,
   COLOR_THEME_OPTIONS,
@@ -105,7 +106,7 @@ export default function PostReviewEditor({ draft, onDone, onDiscard }: PostRevie
     setShowThemePicker(false);
     setError(null);
     try {
-      const result = await regenerateImage(draft.id, selectedTheme, brandHandle.trim() || null);
+      const result = await regenerateImage(draft.id, selectedTheme, brandHandle.trim() || null, getAiProvider());
       setImageUrl(imageProxyUrl(result.imageGoogleDriveId));
       setIncludeImage(true);
     } catch (e) {

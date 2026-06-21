@@ -8,9 +8,14 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
-import type { GenerateBody, GenerateMode, ColorTheme } from "@/lib/api";
-import { COLOR_THEME_OPTIONS } from "@/lib/api";
-import { Zap, FileText, Loader2, Sparkles, Image as ImageIcon, Ban, Upload } from "lucide-react";
+import type { GenerateBody, GenerateMode, ColorTheme, AiProvider } from "@/lib/api";
+import { COLOR_THEME_OPTIONS, getAiProvider, setAiProvider } from "@/lib/api";
+import { Zap, FileText, Loader2, Sparkles, Image as ImageIcon, Ban, Upload, Cpu, Gem } from "lucide-react";
+
+const PROVIDER_OPTIONS: { key: AiProvider; label: string; sub: string; icon: React.ElementType }[] = [
+  { key: "free", label: "Free (Groq)", sub: "Llama 3.3 70B · no credit used", icon: Cpu },
+  { key: "claude", label: "Claude", sub: "Anthropic · best quality, uses credit", icon: Gem },
+];
 
 type ImageMode = "none" | "ai" | "upload";
 const IMAGE_MODES: { key: ImageMode; label: string; icon: React.ElementType }[] = [
@@ -40,6 +45,15 @@ export default function GenerateForm({
   const [imageMode, setImageMode] = useState<ImageMode>("none");
   const [colorTheme, setColorTheme] = useState<ColorTheme>("dark_tech");
   const [brandHandle, setBrandHandle] = useState("");
+  const [provider, setProvider] = useState<AiProvider>("free");
+
+  // Load persisted provider choice on mount (localStorage isn't available SSR).
+  React.useEffect(() => setProvider(getAiProvider()), []);
+
+  const pickProvider = (p: AiProvider) => {
+    setProvider(p);
+    setAiProvider(p);
+  };
 
   const canSubmit =
     topic.trim().length >= 3 &&
@@ -59,6 +73,7 @@ export default function GenerateForm({
       generateImage: wantsAi,
       colorTheme: wantsAi ? colorTheme : undefined,
       brandHandle: wantsAi && brandHandle.trim() ? brandHandle.trim() : undefined,
+      provider,
     });
   };
 
@@ -128,6 +143,40 @@ export default function GenerateForm({
               />
               <p className="text-xs text-muted-foreground">Minimum 10 characters.</p>
             </TabsContent>
+
+            {/* AI engine: free (Groq) vs Claude. Switch any time — no redeploy. */}
+            <div className="rounded-lg border bg-muted/30 p-3 space-y-2">
+              <Label className="flex items-center gap-1.5">
+                <Cpu className="h-3.5 w-3.5" />
+                AI engine
+              </Label>
+              <div className="grid grid-cols-2 gap-2">
+                {PROVIDER_OPTIONS.map((opt) => {
+                  const Icon = opt.icon;
+                  return (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      onClick={() => pickProvider(opt.key)}
+                      disabled={generating}
+                      aria-pressed={provider === opt.key}
+                      className={cn(
+                        "flex flex-col items-start gap-0.5 rounded-md border px-3 py-2 text-left transition-colors disabled:opacity-50",
+                        provider === opt.key
+                          ? "border-primary bg-primary/10"
+                          : "border-border bg-background hover:bg-accent"
+                      )}
+                    >
+                      <span className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                        <Icon className="h-3.5 w-3.5" />
+                        {opt.label}
+                      </span>
+                      <span className="text-[11px] leading-tight text-muted-foreground">{opt.sub}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
             {/* Cover image: none / AI-generated / upload your own */}
             <div className="rounded-lg border bg-muted/30 p-3 space-y-3">
