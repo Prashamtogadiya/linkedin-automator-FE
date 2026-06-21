@@ -2,8 +2,11 @@ import {
   LayoutDashboard,
   Sparkles,
   CalendarClock,
+  CalendarDays,
   History,
   Settings,
+  Bot,
+  GalleryHorizontalEnd,
   type LucideIcon,
 } from "lucide-react";
 
@@ -16,6 +19,9 @@ export interface NavItem {
 export const NAV_ITEMS: NavItem[] = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/generate", label: "Generate", icon: Sparkles },
+  { href: "/carousel", label: "Carousel", icon: GalleryHorizontalEnd },
+  { href: "/autopilot", label: "Autopilot", icon: Bot },
+  { href: "/calendar", label: "Calendar", icon: CalendarDays },
   { href: "/queue", label: "Queue", icon: CalendarClock },
   { href: "/history", label: "History", icon: History },
   { href: "/settings", label: "Settings", icon: Settings },

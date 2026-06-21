@@ -1,0 +1,392 @@
+"use client";
+
+import React from "react";
+import Link from "next/link";
+import { toast } from "sonner";
+import { PageHeader } from "@/components/layout/PageHeader";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import CarouselPreview from "@/components/generate/CarouselPreview";
+import {
+  generateCarousel,
+  publishCarousel,
+  getAiProvider,
+  setAiProvider,
+  getApiErrorMessage,
+  COLOR_THEME_OPTIONS,
+  type Post,
+  type Slide,
+  type ColorTheme,
+  type SlideStyle,
+  type AiProvider,
+} from "@/lib/api";
+import { cn } from "@/lib/utils";
+import {
+  GalleryHorizontalEnd,
+  Loader2,
+  Sparkles,
+  Send,
+  Plus,
+  Trash2,
+  RotateCcw,
+  CheckCircle2,
+  ArrowRight,
+  Type,
+  ImageIcon,
+  Cpu,
+  Gem,
+} from "lucide-react";
+
+const SLIDE_STYLES: { key: SlideStyle; label: string; sub: string; icon: React.ElementType }[] = [
+  { key: "text", label: "Text slides", sub: "Clean typographic PDF — fast, free", icon: Type },
+  { key: "image", label: "Image slides", sub: "AI-generated visual per slide", icon: ImageIcon },
+];
+
+const PROVIDERS: { key: AiProvider; label: string; sub: string; icon: React.ElementType }[] = [
+  { key: "free", label: "Free (Groq)", sub: "No credit used", icon: Cpu },
+  { key: "claude", label: "Claude", sub: "Best quality, uses credit", icon: Gem },
+];
+
+export default function CarouselPage() {
+  const [topic, setTopic] = React.useState("");
+  const [brief, setBrief] = React.useState("");
+  const [slideCount, setSlideCount] = React.useState(6);
+  const [slideStyle, setSlideStyle] = React.useState<SlideStyle>("text");
+  const [provider, setProvider] = React.useState<AiProvider>("free");
+  const [colorTheme, setColorTheme] = React.useState<ColorTheme>("dark_tech");
+  const [brandHandle, setBrandHandle] = React.useState("");
+
+  React.useEffect(() => setProvider(getAiProvider()), []);
+  const pickProvider = (p: AiProvider) => {
+    setProvider(p);
+    setAiProvider(p);
+  };
+
+  const [generating, setGenerating] = React.useState(false);
+  const [publishing, setPublishing] = React.useState(false);
+  const [draft, setDraft] = React.useState<Post | null>(null);
+  const [caption, setCaption] = React.useState("");
+  const [slides, setSlides] = React.useState<Slide[]>([]);
+  const [done, setDone] = React.useState(false);
+
+  const canGenerate = topic.trim().length >= 3 && !generating;
+
+  const handleGenerate = async () => {
+    if (!canGenerate) return;
+    setGenerating(true);
+    try {
+      const post = await generateCarousel({
+        topic: topic.trim(),
+        ...(brief.trim() ? { brief: brief.trim() } : {}),
+        slideCount,
+        slideStyle,
+        colorTheme,
+        ...(brandHandle.trim() ? { brandHandle: brandHandle.trim() } : {}),
+        provider,
+      });
+      setDraft(post);
+      setCaption(post.content);
+      setSlides(post.slides);
+    } catch (e) {
+      toast.error("Carousel generation failed", { description: getApiErrorMessage(e) });
+    } finally {
+      setGenerating(false);
+    }
+  };
+
+  const updateSlide = (i: number, patch: Partial<Slide>) =>
+    setSlides((s) => s.map((sl, idx) => (idx === i ? { ...sl, ...patch } : sl)));
+  const removeSlide = (i: number) => setSlides((s) => s.filter((_, idx) => idx !== i));
+  const addSlide = () => setSlides((s) => [...s, { title: "", body: "" }]);
+
+  const handlePublish = async () => {
+    if (!draft) return;
+    setPublishing(true);
+    try {
+      await publishCarousel(draft.id, caption, slides);
+      setDone(true);
+      toast.success("Carousel published to LinkedIn");
+    } catch (e) {
+      toast.error("Publish failed", { description: getApiErrorMessage(e) });
+    } finally {
+      setPublishing(false);
+    }
+  };
+
+  const reset = () => {
+    setDraft(null);
+    setDone(false);
+    setSlides([]);
+    setCaption("");
+    setTopic("");
+    setBrief("");
+  };
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Carousel"
+        description="Generate a swipeable multi-slide document post — LinkedIn's highest-reach format."
+        icon={<GalleryHorizontalEnd className="h-5 w-5" />}
+      />
+
+      {done ? (
+        <Card>
+          <CardContent className="flex flex-col items-center justify-center gap-3 py-12 text-center">
+            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-success/10">
+              <CheckCircle2 className="h-7 w-7 text-success" />
+            </div>
+            <p className="text-lg font-semibold text-foreground">Carousel published</p>
+            <p className="text-sm text-muted-foreground">Your document post is live on LinkedIn.</p>
+            <div className="mt-2 flex gap-2">
+              <Button onClick={reset}>
+                <Plus className="h-4 w-4" />
+                New carousel
+              </Button>
+              <Button asChild variant="outline">
+                <Link href="/history">
+                  View history
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      ) : !draft ? (
+        <Card>
+          <CardContent className="space-y-4 p-5">
+            <div className="space-y-1.5">
+              <Label htmlFor="c-topic">Topic</Label>
+              <Input
+                id="c-topic"
+                placeholder="e.g., 7 Postgres indexing mistakes"
+                value={topic}
+                onChange={(e) => setTopic(e.target.value)}
+                disabled={generating}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="c-brief">Angle / brief (optional)</Label>
+              <Textarea
+                id="c-brief"
+                placeholder="Audience, angle, key points to cover…"
+                value={brief}
+                onChange={(e) => setBrief(e.target.value)}
+                disabled={generating}
+                className="min-h-[80px]"
+              />
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="c-count">Slides: {slideCount}</Label>
+                <input
+                  id="c-count"
+                  type="range"
+                  min={3}
+                  max={10}
+                  value={slideCount}
+                  onChange={(e) => setSlideCount(Number(e.target.value))}
+                  disabled={generating}
+                  className="w-full accent-[hsl(var(--primary))]"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="c-handle">Corner handle (optional)</Label>
+                <Input
+                  id="c-handle"
+                  placeholder="@yourname"
+                  value={brandHandle}
+                  onChange={(e) => setBrandHandle(e.target.value.slice(0, 50))}
+                  disabled={generating}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>Slide style</Label>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {SLIDE_STYLES.map((st) => {
+                  const Icon = st.icon;
+                  const active = slideStyle === st.key;
+                  return (
+                    <button
+                      key={st.key}
+                      type="button"
+                      onClick={() => setSlideStyle(st.key)}
+                      disabled={generating}
+                      className={cn(
+                        "flex items-start gap-2 rounded-lg border p-3 text-left transition-colors disabled:opacity-50",
+                        active ? "border-primary bg-primary/5" : "border-border hover:bg-accent"
+                      )}
+                    >
+                      <Icon className={cn("mt-0.5 h-4 w-4", active ? "text-primary" : "text-muted-foreground")} />
+                      <span>
+                        <span className="block text-sm font-medium text-foreground">{st.label}</span>
+                        <span className="block text-xs text-muted-foreground">{st.sub}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              {slideStyle === "image" && (
+                <p className="text-xs text-muted-foreground">
+                  Each slide is rendered as an AI image — generation takes longer and (on Claude) uses credit.
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>AI engine</Label>
+              <div className="grid grid-cols-2 gap-2 sm:max-w-md">
+                {PROVIDERS.map((p) => {
+                  const Icon = p.icon;
+                  const active = provider === p.key;
+                  return (
+                    <button
+                      key={p.key}
+                      type="button"
+                      onClick={() => pickProvider(p.key)}
+                      disabled={generating}
+                      className={cn(
+                        "flex flex-col items-start gap-0.5 rounded-md border px-3 py-2 text-left transition-colors disabled:opacity-50",
+                        active ? "border-primary bg-primary/10" : "border-border hover:bg-accent"
+                      )}
+                    >
+                      <span className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                        <Icon className="h-3.5 w-3.5" />
+                        {p.label}
+                      </span>
+                      <span className="text-[11px] text-muted-foreground">{p.sub}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>Slide theme</Label>
+              <div className="flex flex-wrap gap-2">
+                {COLOR_THEME_OPTIONS.map((t) => (
+                  <button
+                    key={t.key}
+                    type="button"
+                    onClick={() => setColorTheme(t.key as ColorTheme)}
+                    disabled={generating}
+                    className={cn(
+                      "flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-50",
+                      colorTheme === t.key
+                        ? "border-primary bg-primary/10 text-primary"
+                        : "border-border text-muted-foreground hover:bg-accent hover:text-foreground"
+                    )}
+                  >
+                    <span
+                      className="inline-block h-3 w-3 rounded-full border border-black/10"
+                      style={{ background: `linear-gradient(135deg, ${t.bg} 50%, ${t.accent} 50%)` }}
+                    />
+                    {t.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <Button onClick={handleGenerate} disabled={!canGenerate} className="w-full">
+              {generating ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Researching &amp; building slides…
+                </>
+              ) : (
+                <>
+                  <Sparkles className="h-4 w-4" />
+                  Generate carousel
+                </>
+              )}
+            </Button>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="space-y-6">
+          {/* Preview */}
+          <Card>
+            <CardContent className="space-y-2 p-5">
+              <Label>Preview</Label>
+              <CarouselPreview slides={slides} colorTheme={colorTheme} brandHandle={brandHandle || draft.brandHandle} />
+            </CardContent>
+          </Card>
+
+          {/* Caption */}
+          <Card>
+            <CardContent className="space-y-1.5 p-5">
+              <Label htmlFor="c-caption">Post caption (above the document)</Label>
+              <Textarea
+                id="c-caption"
+                value={caption}
+                onChange={(e) => setCaption(e.target.value)}
+                className="min-h-[100px]"
+                disabled={publishing}
+              />
+            </CardContent>
+          </Card>
+
+          {/* Slide editor */}
+          <Card>
+            <CardContent className="space-y-3 p-5">
+              <div className="flex items-center justify-between">
+                <Label>Slides ({slides.length})</Label>
+                <Button variant="outline" size="sm" onClick={addSlide} disabled={publishing || slides.length >= 10}>
+                  <Plus className="h-3.5 w-3.5" />
+                  Add slide
+                </Button>
+              </div>
+              {slides.map((s, i) => (
+                <div key={i} className="space-y-2 rounded-lg border p-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium text-muted-foreground">Slide {i + 1}</span>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => removeSlide(i)}
+                      disabled={publishing || slides.length <= 1}
+                      className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                  <Input
+                    value={s.title}
+                    onChange={(e) => updateSlide(i, { title: e.target.value.slice(0, 80) })}
+                    placeholder="Slide title"
+                    disabled={publishing}
+                  />
+                  <Textarea
+                    value={s.body}
+                    onChange={(e) => updateSlide(i, { body: e.target.value.slice(0, 280) })}
+                    placeholder="Slide body"
+                    className="min-h-[60px]"
+                    disabled={publishing}
+                  />
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Button onClick={handlePublish} disabled={publishing || slides.length === 0}>
+              {publishing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+              Publish carousel
+            </Button>
+            <Button variant="ghost" onClick={reset} disabled={publishing} className="ml-auto text-muted-foreground">
+              <RotateCcw className="h-3.5 w-3.5" />
+              Discard
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

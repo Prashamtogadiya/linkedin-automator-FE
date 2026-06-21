@@ -2,6 +2,8 @@
 
 import React, { useState } from "react";
 import { imageProxyUrl, linkedinPostUrl, type Post } from "@/lib/api";
+import LinkedInPreview from "@/components/generate/LinkedInPreview";
+import CarouselPreview from "@/components/generate/CarouselPreview";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -22,6 +24,8 @@ import {
   Pencil,
   Image as ImageIcon,
   ExternalLink,
+  Eye,
+  GalleryHorizontalEnd,
 } from "lucide-react";
 
 interface PostTableProps {
@@ -80,6 +84,7 @@ export default function PostTable({
   const [scheduleId, setScheduleId] = useState<string | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [previewId, setPreviewId] = useState<string | null>(null);
 
   const rescheduleTarget = posts.find((p) => p.id === rescheduleId) ?? null;
   const scheduleTarget = posts.find((p) => p.id === scheduleId) ?? null;
@@ -157,6 +162,46 @@ export default function PostTable({
                   </p>
                 ) : (
                   <p className="text-xs italic text-muted-foreground">No content.</p>
+                )}
+
+                {/* Carousel slides (PDF document) */}
+                {post.postFormat === "carousel" && post.slides.length > 0 && (
+                  <div className="space-y-1.5">
+                    <span className="flex items-center gap-1.5 text-xs font-medium text-foreground">
+                      <GalleryHorizontalEnd className="h-3.5 w-3.5 text-primary" />
+                      Carousel · {post.slides.length} slides (PDF document)
+                    </span>
+                    <CarouselPreview
+                      slides={post.slides}
+                      colorTheme={post.colorTheme}
+                      brandHandle={post.brandHandle}
+                    />
+                  </div>
+                )}
+
+                {/* LinkedIn feed preview for text posts */}
+                {post.postFormat !== "carousel" && post.content && (
+                  <div className="space-y-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setPreviewId(previewId === post.id ? null : post.id)}
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                      {previewId === post.id ? "Hide LinkedIn preview" : "LinkedIn preview"}
+                    </Button>
+                    {previewId === post.id && (
+                      <LinkedInPreview
+                        content={post.content}
+                        hashtags={post.hashtags}
+                        imageUrl={
+                          post.imageGoogleDriveId && post.includeImage
+                            ? imageProxyUrl(post.imageGoogleDriveId)
+                            : null
+                        }
+                      />
+                    )}
+                  </div>
                 )}
 
                 {post.imageGoogleDriveId && (

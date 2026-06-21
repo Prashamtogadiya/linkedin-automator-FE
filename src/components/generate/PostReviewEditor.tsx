@@ -25,6 +25,8 @@ import {
 } from "@/lib/api";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
+import LinkedInPreview from "./LinkedInPreview";
+import AiTextTools from "./AiTextTools";
 import {
   Send,
   CalendarClock,
@@ -37,6 +39,8 @@ import {
   Image as ImageIcon,
   RefreshCw,
   Upload,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 
 interface PostReviewEditorProps {
@@ -68,11 +72,17 @@ export default function PostReviewEditor({ draft, onDone, onDiscard }: PostRevie
   const [selectedTheme, setSelectedTheme] = useState<ColorTheme>(draft.colorTheme ?? "dark_tech");
   const [brandHandle, setBrandHandle] = useState(draft.brandHandle ?? "");
   const [showThemePicker, setShowThemePicker] = useState(false);
+  const [showPreview, setShowPreview] = useState(true);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const contentRef = useRef<HTMLTextAreaElement>(null);
 
   const imageBusy = imageRegenerating || imageUploading;
 
   const wordCount = content.trim() ? content.trim().split(/\s+/).length : 0;
+
+  const previewTags = hashtagsText.trim()
+    ? hashtagsText.trim().split(/\s+/).map((t) => (t.startsWith("#") ? t : `#${t}`))
+    : [];
 
   const handlePublish = async () => {
     setError(null);
@@ -135,13 +145,25 @@ export default function PostReviewEditor({ draft, onDone, onDiscard }: PostRevie
   };
 
   return (
+    <div className={cn("grid gap-6", showPreview && "xl:grid-cols-[minmax(0,1fr)_minmax(0,440px)]")}>
     <Card>
       <CardHeader className="flex-row items-center justify-between space-y-0 border-b py-4">
         <div className="flex items-center gap-2">
           <CheckCircle2 className="h-4 w-4 text-success" />
           <p className="text-sm font-semibold text-foreground">Review &amp; edit before publishing</p>
         </div>
-        <Badge variant="DRAFT">DRAFT</Badge>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setShowPreview((v) => !v)}
+            className="text-muted-foreground"
+          >
+            {showPreview ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+            {showPreview ? "Hide preview" : "Show preview"}
+          </Button>
+          <Badge variant="DRAFT">DRAFT</Badge>
+        </div>
       </CardHeader>
 
       <CardContent className="space-y-4 pt-5">
@@ -157,8 +179,16 @@ export default function PostReviewEditor({ draft, onDone, onDiscard }: PostRevie
             <Label htmlFor="content">Generated post — edit freely</Label>
             <span className="text-xs text-muted-foreground">{wordCount} words</span>
           </div>
+          <AiTextTools
+            value={content}
+            onChange={setContent}
+            topic={draft.topic}
+            textareaRef={contentRef}
+            disabled={busy !== null}
+          />
           <Textarea
             id="content"
+            ref={contentRef}
             value={content}
             onChange={(e) => setContent(e.target.value)}
             className="min-h-[280px]"
@@ -393,5 +423,24 @@ export default function PostReviewEditor({ draft, onDone, onDiscard }: PostRevie
         </div>
       </CardContent>
     </Card>
+
+      {/* Live LinkedIn preview — sticky on wide screens, updates as you edit */}
+      {showPreview && (
+        <div className="space-y-2 xl:sticky xl:top-20 xl:h-fit">
+          <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+            <Eye className="h-3.5 w-3.5" />
+            Live LinkedIn preview
+          </p>
+          <LinkedInPreview
+            content={content}
+            hashtags={previewTags}
+            imageUrl={imageUrl && includeImage ? imageUrl : null}
+          />
+          <p className="text-[11px] leading-snug text-muted-foreground">
+            Approximate — LinkedIn folds posts after ~210 characters with “…see more”.
+          </p>
+        </div>
+      )}
+    </div>
   );
 }

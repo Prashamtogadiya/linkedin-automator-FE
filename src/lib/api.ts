@@ -104,10 +104,26 @@ export interface UserInfo {
   hasLinkedIn: boolean;
 }
 
+export type PostSource = "manual" | "autopilot" | "cron";
+export type PostFormat = "text" | "carousel";
+
+export type SlideStyle = "text" | "image";
+
+export interface Slide {
+  title: string;
+  body: string;
+  imageFileId?: string | null;
+  imageUrl?: string | null;
+}
+
 export interface RawPost {
   _id: string;
   topic: string;
   mode?: string;
+  source?: string;
+  postFormat?: string;
+  slideStyle?: string;
+  slides?: { title?: string; body?: string; imageFileId?: string | null; imageUrl?: string | null }[];
   postType?: string;
   brief?: string;
   content?: string;
@@ -131,6 +147,10 @@ export interface Post {
   id: string;
   topic: string;
   mode?: string;
+  source: PostSource;
+  postFormat: PostFormat;
+  slideStyle: SlideStyle;
+  slides: Slide[];
   postType?: string;
   brief?: string;
   content: string;
@@ -187,6 +207,15 @@ export function normalisePost(raw: RawPost): Post {
     id: raw._id,
     topic: raw.topic,
     mode: raw.mode,
+    source: (raw.source as PostSource) ?? "manual",
+    postFormat: raw.postFormat === "carousel" ? "carousel" : "text",
+    slideStyle: raw.slideStyle === "image" ? "image" : "text",
+    slides: (raw.slides ?? []).map((s) => ({
+      title: s.title ?? "",
+      body: s.body ?? "",
+      imageFileId: s.imageFileId ?? null,
+      imageUrl: s.imageUrl ?? null,
+    })),
     postType: raw.postType,
     brief: raw.brief,
     content: raw.content ?? "",
@@ -392,6 +421,115 @@ export async function fetchHistory(status?: PostStatus): Promise<Post[]> {
 
 export async function fetchQueue(): Promise<Post[]> {
   const res = await api.get<ApiEnvelope<RawPost[]>>("/agent/queue");
+  return res.data.data.map(normalisePost);
+}
+
+// ---------------------------------------------------------------------------
+// AI writing assist (hooks + inline transforms)
+// ---------------------------------------------------------------------------
+export type TransformAction =
+  | "shorten"
+  | "expand"
+  | "punch_up"
+  | "add_cta"
+  | "fix_grammar"
+  | "professional"
+  | "casual";
+
+/** Generates scroll-stopping opening lines for a topic. */
+export async function generateHooks(
+  topic: string,
+  postType?: string,
+  provider?: AiProvider
+): Promise<string[]> {
+  const res = await api.post<ApiEnvelope<string[]>>("/agent/ai/hooks", {
+    topic,
+    ...(postType ? { postType } : {}),
+    ...(provider ? { provider } : {}),
+  });
+  return res.data.data;
+}
+
+/** Rewrites a snippet per a named action. Returns the rewritten text. */
+export async function transformText(
+  text: string,
+  action: TransformAction,
+  provider?: AiProvider
+): Promise<string> {
+  const res = await api.post<ApiEnvelope<{ text: string }>>("/agent/ai/transform", {
+    text,
+    action,
+    ...(provider ? { provider } : {}),
+  });
+  return res.data.data.text;
+}
+
+// ---------------------------------------------------------------------------
+// Carousel (multi-slide document posts)
+// ---------------------------------------------------------------------------
+export interface CarouselGenerateBody {
+  topic: string;
+  brief?: string;
+  slideCount?: number;
+  slideStyle?: SlideStyle;
+  colorTheme?: ColorTheme;
+  brandHandle?: string;
+  provider?: AiProvider;
+}
+
+export async function generateCarousel(body: CarouselGenerateBody): Promise<Post> {
+  const res = await api.post<ApiEnvelope<RawPost>>("/agent/carousel/generate", body);
+  return normalisePost(res.data.data);
+}
+
+export async function publishCarousel(
+  postId: string,
+  caption?: string,
+  slides?: Slide[]
+): Promise<Post> {
+  const res = await api.post<ApiEnvelope<RawPost>>(`/agent/${postId}/publish-carousel`, {
+    ...(caption !== undefined ? { caption } : {}),
+    ...(slides ? { slides } : {}),
+  });
+  return normalisePost(res.data.data);
+}
+
+// ---------------------------------------------------------------------------
+// Autopilot (auto-generate from trending) + approval queue
+// ---------------------------------------------------------------------------
+export type AutopilotMode = "approval" | "auto_publish";
+
+export interface AutopilotConfig {
+  enabled: boolean;
+  daysOfWeek: number[];
+  hour: number;
+  minute: number;
+  tzOffset: number;
+  mode: AutopilotMode;
+  provider: AiProvider;
+  postType: string;
+  generateImage: boolean;
+  colorTheme: ColorTheme;
+  brandHandle: string | null;
+  lastRunAt?: string | null;
+  lastError?: string | null;
+}
+
+export async function fetchAutopilot(): Promise<AutopilotConfig> {
+  const res = await api.get<ApiEnvelope<AutopilotConfig>>("/agent/autopilot");
+  return res.data.data;
+}
+
+export async function saveAutopilot(
+  updates: Partial<AutopilotConfig>
+): Promise<AutopilotConfig> {
+  const res = await api.put<ApiEnvelope<AutopilotConfig>>("/agent/autopilot", updates);
+  return res.data.data;
+}
+
+/** Autopilot-generated drafts awaiting approval. */
+export async function fetchApprovalQueue(): Promise<Post[]> {
+  const res = await api.get<ApiEnvelope<RawPost[]>>("/agent/autopilot/pending");
   return res.data.data.map(normalisePost);
 }
 
