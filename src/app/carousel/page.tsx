@@ -10,9 +10,11 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import CarouselPreview from "@/components/generate/CarouselPreview";
+import LinkedInCarouselPreview from "@/components/generate/LinkedInCarouselPreview";
 import {
   generateCarousel,
   publishCarousel,
+  deletePost,
   getAiProvider,
   setAiProvider,
   getApiErrorMessage,
@@ -32,6 +34,7 @@ import {
   Plus,
   Trash2,
   RotateCcw,
+  RefreshCw,
   CheckCircle2,
   ArrowRight,
   Type,
@@ -66,6 +69,7 @@ export default function CarouselPage() {
   };
 
   const [generating, setGenerating] = React.useState(false);
+  const [regenerating, setRegenerating] = React.useState(false);
   const [publishing, setPublishing] = React.useState(false);
   const [draft, setDraft] = React.useState<Post | null>(null);
   const [caption, setCaption] = React.useState("");
@@ -94,6 +98,35 @@ export default function CarouselPage() {
       toast.error("Carousel generation failed", { description: getApiErrorMessage(e) });
     } finally {
       setGenerating(false);
+    }
+  };
+
+  // Regenerate a fresh carousel with the SAME settings (new content + visuals).
+  // Replaces the current draft and best-effort deletes the old one so review
+  // drafts don't pile up.
+  const handleRegenerate = async () => {
+    if (!draft || regenerating) return;
+    setRegenerating(true);
+    const oldId = draft.id;
+    try {
+      const post = await generateCarousel({
+        topic: topic.trim(),
+        ...(brief.trim() ? { brief: brief.trim() } : {}),
+        slideCount,
+        slideStyle,
+        colorTheme,
+        ...(brandHandle.trim() ? { brandHandle: brandHandle.trim() } : {}),
+        provider,
+      });
+      setDraft(post);
+      setCaption(post.content);
+      setSlides(post.slides);
+      deletePost(oldId).catch(() => {});
+      toast.success("Carousel regenerated");
+    } catch (e) {
+      toast.error("Regenerate failed", { description: getApiErrorMessage(e) });
+    } finally {
+      setRegenerating(false);
     }
   };
 
@@ -311,11 +344,25 @@ export default function CarouselPage() {
         </Card>
       ) : (
         <div className="space-y-6">
-          {/* Preview */}
+          {/* Slide strip (design preview) */}
           <Card>
             <CardContent className="space-y-2 p-5">
-              <Label>Preview</Label>
+              <Label>Slides preview</Label>
               <CarouselPreview slides={slides} colorTheme={colorTheme} brandHandle={brandHandle || draft.brandHandle} />
+            </CardContent>
+          </Card>
+
+          {/* LinkedIn feed preview — how the document post looks in-feed */}
+          <Card>
+            <CardContent className="space-y-2 p-5">
+              <Label>LinkedIn preview</Label>
+              <LinkedInCarouselPreview
+                caption={caption}
+                slides={slides}
+                colorTheme={colorTheme}
+                brandHandle={brandHandle || draft.brandHandle}
+                documentTitle={draft.topic}
+              />
             </CardContent>
           </Card>
 
@@ -375,12 +422,47 @@ export default function CarouselPage() {
             </CardContent>
           </Card>
 
+          {/* Theme picker for regenerate — swap the deck's look, then rebuild. */}
+          <Card>
+            <CardContent className="space-y-1.5 p-5">
+              <Label>Slide theme</Label>
+              <p className="text-xs text-muted-foreground">Pick a theme, then Regenerate to rebuild the slides with it.</p>
+              <div className="flex flex-wrap gap-2 pt-1">
+                {COLOR_THEME_OPTIONS.map((t) => (
+                  <button
+                    key={t.key}
+                    type="button"
+                    onClick={() => setColorTheme(t.key as ColorTheme)}
+                    disabled={publishing || regenerating}
+                    title={t.note}
+                    className={cn(
+                      "flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-50",
+                      colorTheme === t.key
+                        ? "border-primary bg-primary/10 text-primary"
+                        : "border-border text-muted-foreground hover:bg-accent hover:text-foreground"
+                    )}
+                  >
+                    <span
+                      className="inline-block h-3 w-3 rounded-full border border-black/10"
+                      style={{ background: `linear-gradient(135deg, ${t.bg} 50%, ${t.accent} 50%)` }}
+                    />
+                    {t.name}
+                  </button>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+
           <div className="flex flex-wrap items-center gap-2">
-            <Button onClick={handlePublish} disabled={publishing || slides.length === 0}>
+            <Button onClick={handlePublish} disabled={publishing || regenerating || slides.length === 0}>
               {publishing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
               Publish carousel
             </Button>
-            <Button variant="ghost" onClick={reset} disabled={publishing} className="ml-auto text-muted-foreground">
+            <Button variant="outline" onClick={handleRegenerate} disabled={publishing || regenerating}>
+              {regenerating ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+              Regenerate
+            </Button>
+            <Button variant="ghost" onClick={reset} disabled={publishing || regenerating} className="ml-auto text-muted-foreground">
               <RotateCcw className="h-3.5 w-3.5" />
               Discard
             </Button>
