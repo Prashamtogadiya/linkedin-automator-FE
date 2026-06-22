@@ -14,6 +14,7 @@ import LinkedInCarouselPreview from "@/components/generate/LinkedInCarouselPrevi
 import {
   generateCarousel,
   publishCarousel,
+  scheduleCarousel,
   deletePost,
   getAiProvider,
   setAiProvider,
@@ -42,6 +43,7 @@ import {
   ImageIcon,
   Cpu,
   Gem,
+  CalendarClock,
 } from "lucide-react";
 
 const SLIDE_STYLES: { key: SlideStyle; label: string; sub: string; icon: React.ElementType }[] = [
@@ -68,6 +70,18 @@ export default function CarouselPage() {
   const [provider, setProvider] = React.useState<AiProvider>("free");
   const [colorTheme, setColorTheme] = React.useState<ColorTheme>("dark_tech");
   const [brandHandle, setBrandHandle] = React.useState("");
+  // What the corner badge + "Follow …" CTA on the last slide shows:
+  // "account" → the @handle the user typed; "topic" → "@<topic>".
+  const [handleMode, setHandleMode] = React.useState<"account" | "topic">("account");
+
+  // Resolve the handle string actually rendered into the deck.
+  const effectiveHandle = (
+    handleMode === "topic"
+      ? topic.trim()
+        ? `@${topic.trim()}`
+        : ""
+      : brandHandle.trim()
+  ).slice(0, 60);
 
   React.useEffect(() => setProvider(getAiProvider()), []);
   const pickProvider = (p: AiProvider) => {
@@ -78,10 +92,14 @@ export default function CarouselPage() {
   const [generating, setGenerating] = React.useState(false);
   const [regenerating, setRegenerating] = React.useState(false);
   const [publishing, setPublishing] = React.useState(false);
+  const [scheduling, setScheduling] = React.useState(false);
+  const [scheduleAt, setScheduleAt] = React.useState("");
   const [draft, setDraft] = React.useState<Post | null>(null);
   const [caption, setCaption] = React.useState("");
   const [slides, setSlides] = React.useState<Slide[]>([]);
   const [done, setDone] = React.useState(false);
+  // When set, the done screen reflects a scheduled (not published) carousel.
+  const [scheduledFor, setScheduledFor] = React.useState<Date | null>(null);
 
   const canGenerate = topic.trim().length >= 3 && !generating;
 
@@ -96,7 +114,7 @@ export default function CarouselPage() {
         slideStyle,
         captionLength,
         colorTheme,
-        ...(brandHandle.trim() ? { brandHandle: brandHandle.trim() } : {}),
+        ...(effectiveHandle ? { brandHandle: effectiveHandle, brandHandleType: handleMode } : {}),
         provider,
       });
       setDraft(post);
@@ -124,7 +142,7 @@ export default function CarouselPage() {
         slideStyle,
         captionLength,
         colorTheme,
-        ...(brandHandle.trim() ? { brandHandle: brandHandle.trim() } : {}),
+        ...(effectiveHandle ? { brandHandle: effectiveHandle, brandHandleType: handleMode } : {}),
         provider,
       });
       setDraft(post);
@@ -158,9 +176,35 @@ export default function CarouselPage() {
     }
   };
 
+  const handleSchedule = async () => {
+    if (!draft) return;
+    if (!scheduleAt) {
+      toast.error("Pick a date and time first");
+      return;
+    }
+    const when = new Date(scheduleAt);
+    if (Number.isNaN(when.getTime()) || when.getTime() <= Date.now()) {
+      toast.error("Schedule time must be in the future");
+      return;
+    }
+    setScheduling(true);
+    try {
+      await scheduleCarousel(draft.id, when.toISOString(), caption, slides);
+      setScheduledFor(when);
+      setDone(true);
+      toast.success("Carousel scheduled");
+    } catch (e) {
+      toast.error("Schedule failed", { description: getApiErrorMessage(e) });
+    } finally {
+      setScheduling(false);
+    }
+  };
+
   const reset = () => {
     setDraft(null);
     setDone(false);
+    setScheduledFor(null);
+    setScheduleAt("");
     setSlides([]);
     setCaption("");
     setTopic("");
@@ -181,8 +225,14 @@ export default function CarouselPage() {
             <div className="flex h-14 w-14 items-center justify-center rounded-full bg-success/10">
               <CheckCircle2 className="h-7 w-7 text-success" />
             </div>
-            <p className="text-lg font-semibold text-foreground">Carousel published</p>
-            <p className="text-sm text-muted-foreground">Your document post is live on LinkedIn.</p>
+            <p className="text-lg font-semibold text-foreground">
+              {scheduledFor ? "Carousel scheduled" : "Carousel published"}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {scheduledFor
+                ? `Goes live on ${scheduledFor.toLocaleString()}.`
+                : "Your document post is live on LinkedIn."}
+            </p>
             <div className="mt-2 flex gap-2">
               <Button onClick={reset}>
                 <Plus className="h-4 w-4" />
@@ -238,14 +288,47 @@ export default function CarouselPage() {
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="c-handle">Corner handle (optional)</Label>
-                <Input
-                  id="c-handle"
-                  placeholder="@yourname"
-                  value={brandHandle}
-                  onChange={(e) => setBrandHandle(e.target.value.slice(0, 50))}
-                  disabled={generating}
-                />
+                <Label htmlFor="c-handle">Corner badge (optional)</Label>
+                <div className="grid grid-cols-2 gap-2">
+                  {(
+                    [
+                      { key: "account", label: "Account name" },
+                      { key: "topic", label: "Topic" },
+                    ] as const
+                  ).map((m) => {
+                    const active = handleMode === m.key;
+                    return (
+                      <button
+                        key={m.key}
+                        type="button"
+                        onClick={() => setHandleMode(m.key)}
+                        disabled={generating}
+                        className={cn(
+                          "rounded-md border px-2 py-1.5 text-xs font-medium transition-colors disabled:opacity-50",
+                          active
+                            ? "border-primary bg-primary/10 text-primary"
+                            : "border-border text-muted-foreground hover:bg-accent hover:text-foreground"
+                        )}
+                      >
+                        {m.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                {handleMode === "account" ? (
+                  <Input
+                    id="c-handle"
+                    placeholder="@yourname"
+                    value={brandHandle}
+                    onChange={(e) => setBrandHandle(e.target.value.slice(0, 50))}
+                    disabled={generating}
+                  />
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    Badge &amp; &ldquo;Follow&rdquo; cue show{" "}
+                    <span className="font-medium text-foreground">{effectiveHandle || "@topic"}</span>.
+                  </p>
+                )}
               </div>
             </div>
 
@@ -382,7 +465,7 @@ export default function CarouselPage() {
           <Card>
             <CardContent className="space-y-2 p-5">
               <Label>Slides preview</Label>
-              <CarouselPreview slides={slides} colorTheme={colorTheme} brandHandle={brandHandle || draft.brandHandle} />
+              <CarouselPreview slides={slides} colorTheme={colorTheme} brandHandle={effectiveHandle || draft.brandHandle} />
             </CardContent>
           </Card>
 
@@ -394,7 +477,7 @@ export default function CarouselPage() {
                 caption={caption}
                 slides={slides}
                 colorTheme={colorTheme}
-                brandHandle={brandHandle || draft.brandHandle}
+                brandHandle={effectiveHandle || draft.brandHandle}
                 documentTitle={draft.topic}
               />
             </CardContent>
@@ -487,16 +570,42 @@ export default function CarouselPage() {
             </CardContent>
           </Card>
 
+          {/* Schedule — render the carousel to a document PDF at a future time. */}
+          <Card>
+            <CardContent className="space-y-1.5 p-5">
+              <Label htmlFor="c-schedule">Schedule (optional)</Label>
+              <div className="flex flex-wrap items-center gap-2">
+                <Input
+                  id="c-schedule"
+                  type="datetime-local"
+                  value={scheduleAt}
+                  onChange={(e) => setScheduleAt(e.target.value)}
+                  disabled={publishing || regenerating || scheduling}
+                  className="w-auto"
+                />
+                <Button
+                  variant="outline"
+                  onClick={handleSchedule}
+                  disabled={publishing || regenerating || scheduling || slides.length === 0 || !scheduleAt}
+                >
+                  {scheduling ? <Loader2 className="h-4 w-4 animate-spin" /> : <CalendarClock className="h-4 w-4" />}
+                  Schedule
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground">Leave empty to publish now with the button below.</p>
+            </CardContent>
+          </Card>
+
           <div className="flex flex-wrap items-center gap-2">
-            <Button onClick={handlePublish} disabled={publishing || regenerating || slides.length === 0}>
+            <Button onClick={handlePublish} disabled={publishing || regenerating || scheduling || slides.length === 0}>
               {publishing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
               Publish carousel
             </Button>
-            <Button variant="outline" onClick={handleRegenerate} disabled={publishing || regenerating}>
+            <Button variant="outline" onClick={handleRegenerate} disabled={publishing || regenerating || scheduling}>
               {regenerating ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
               Regenerate
             </Button>
-            <Button variant="ghost" onClick={reset} disabled={publishing || regenerating} className="ml-auto text-muted-foreground">
+            <Button variant="ghost" onClick={reset} disabled={publishing || regenerating || scheduling} className="ml-auto text-muted-foreground">
               <RotateCcw className="h-3.5 w-3.5" />
               Discard
             </Button>

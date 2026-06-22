@@ -82,7 +82,7 @@ export type ColorTheme =
   | "cartoon_doodle";
 
 export const COLOR_THEME_OPTIONS: { key: ColorTheme; name: string; bg: string; accent: string; note?: string }[] = [
-  { key: "dark_tech",      name: "Dark Tech",      bg: "#0b1220", accent: "#38bdf8" },
+  { key: "dark_tech",      name: "Dark Tech",      bg: "#262624", accent: "#38bdf8" },
   { key: "dark_gold",      name: "Dark Gold",      bg: "#0a0a0a", accent: "#f5a623" },
   { key: "light_blue",     name: "Light Blue",     bg: "#f0f8ff", accent: "#1565c0" },
   { key: "pastel_purple",  name: "Pastel Purple",  bg: "#f5f0ff", accent: "#7c3aed" },
@@ -490,6 +490,7 @@ export interface CarouselGenerateBody {
   captionLength?: CaptionLength;
   colorTheme?: ColorTheme;
   brandHandle?: string;
+  brandHandleType?: "account" | "topic";
   provider?: AiProvider;
 }
 
@@ -504,6 +505,20 @@ export async function publishCarousel(
   slides?: Slide[]
 ): Promise<Post> {
   const res = await api.post<ApiEnvelope<RawPost>>(`/agent/${postId}/publish-carousel`, {
+    ...(caption !== undefined ? { caption } : {}),
+    ...(slides ? { slides } : {}),
+  });
+  return normalisePost(res.data.data);
+}
+
+export async function scheduleCarousel(
+  postId: string,
+  scheduledAt: string,
+  caption?: string,
+  slides?: Slide[]
+): Promise<Post> {
+  const res = await api.post<ApiEnvelope<RawPost>>(`/agent/${postId}/schedule-carousel`, {
+    scheduledAt,
     ...(caption !== undefined ? { caption } : {}),
     ...(slides ? { slides } : {}),
   });
