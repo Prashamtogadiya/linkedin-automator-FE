@@ -8,6 +8,8 @@ import {
   reschedulePost,
   publishPost,
   schedulePost,
+  publishCarousel,
+  scheduleCarousel,
   deletePost,
   updatePost,
   type Post,
@@ -66,18 +68,24 @@ export function usePosts(mode: "all" | "queue" = "all"): UsePostsReturn {
 
   const scheduleDraft = useCallback(
     async (postId: string, scheduledAt: string) => {
-      await schedulePost(postId, scheduledAt);
+      // Carousels schedule through the document endpoint (renders slides to PDF).
+      const post = posts.find((p) => p.id === postId);
+      if (post?.postFormat === "carousel") await scheduleCarousel(postId, scheduledAt);
+      else await schedulePost(postId, scheduledAt);
       await refresh();
     },
-    [refresh]
+    [posts, refresh]
   );
 
   const publishNow = useCallback(
     async (postId: string) => {
-      await publishPost(postId);
+      // Carousels publish as a LinkedIn document, text posts as a normal share.
+      const post = posts.find((p) => p.id === postId);
+      if (post?.postFormat === "carousel") await publishCarousel(postId);
+      else await publishPost(postId);
       await refresh();
     },
-    [refresh]
+    [posts, refresh]
   );
 
   const deleteDraft = useCallback(

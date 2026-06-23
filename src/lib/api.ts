@@ -78,8 +78,77 @@ export type ColorTheme =
   | "pastel_purple"
   | "editorial"
   | "warm_cream"
+  | "neon_aurora"
+  | "emerald_lux"
+  | "sunset_coral"
+  | "mono_slate"
+  | "grid_light"
+  | "gradient_mesh"
+  | "gradient_geo"
   | "sketch_notes"
   | "cartoon_doodle";
+
+// Selectable gradient color presets for the gradient_mesh / gradient_geo themes.
+// Mirrors linkb/src/constants/gradients.js.
+export type GradientPreset =
+  | "indigo"
+  | "sunset"
+  | "ocean"
+  | "emerald"
+  | "rose"
+  | "amber"
+  | "slate";
+
+export const GRADIENT_PRESETS: {
+  key: GradientPreset;
+  name: string;
+  stops: [string, string, string];
+  onDark: string;
+  onLight: string;
+}[] = [
+  { key: "indigo",  name: "Indigo",  stops: ["#6366f1", "#a855f7", "#ec4899"], onDark: "#c4b5fd", onLight: "#6d28d9" },
+  { key: "sunset",  name: "Sunset",  stops: ["#f97316", "#ec4899", "#8b5cf6"], onDark: "#fdba74", onLight: "#c2410c" },
+  { key: "ocean",   name: "Ocean",   stops: ["#06b6d4", "#3b82f6", "#6366f1"], onDark: "#7dd3fc", onLight: "#0369a1" },
+  { key: "emerald", name: "Emerald", stops: ["#10b981", "#14b8a6", "#06b6d4"], onDark: "#6ee7b7", onLight: "#047857" },
+  { key: "rose",    name: "Rose",    stops: ["#f43f5e", "#ec4899", "#d946ef"], onDark: "#fda4af", onLight: "#be123c" },
+  { key: "amber",   name: "Amber",   stops: ["#f59e0b", "#f97316", "#eab308"], onDark: "#fcd34d", onLight: "#b45309" },
+  { key: "slate",   name: "Slate",   stops: ["#94a3b8", "#64748b", "#475569"], onDark: "#cbd5e1", onLight: "#334155" },
+];
+
+const gradientPreset = (preset?: GradientPreset | string | null) =>
+  GRADIENT_PRESETS.find((p) => p.key === preset) ?? GRADIENT_PRESETS[0];
+
+/** Is this theme one of the user-colorable gradient themes? */
+export function isGradientTheme(t?: ColorTheme | string | null): boolean {
+  return t === "gradient_mesh" || t === "gradient_geo";
+}
+
+/** CSS gradient string for a preset (used in swatches). */
+export function gradientCss(preset?: GradientPreset | string | null, angle = "135deg"): string {
+  const g = gradientPreset(preset);
+  return `linear-gradient(${angle}, ${g.stops[0]}, ${g.stops[1]}, ${g.stops[2]})`;
+}
+
+/** The legible accent color for a preset on a dark (mesh) or light (geo) base. */
+export function gradientAccentColor(preset: GradientPreset | string | null | undefined, dark: boolean): string {
+  const g = gradientPreset(preset);
+  return dark ? g.onDark : g.onLight;
+}
+
+/** CSS background for a gradient-theme preview card (mesh = dark glow, geo = soft light wash). */
+export function gradientThemeBg(theme: ColorTheme | string, preset?: GradientPreset | string | null): string {
+  const g = gradientPreset(preset);
+  if (theme === "gradient_mesh") {
+    return (
+      `radial-gradient(42% 40% at 90% 10%, ${g.stops[1]}d9, transparent 70%),` +
+      `radial-gradient(40% 38% at 10% 6%, ${g.stops[0]}c2, transparent 70%),` +
+      `radial-gradient(44% 42% at 88% 96%, ${g.stops[2]}b3, transparent 70%),` +
+      `radial-gradient(38% 38% at 6% 94%, ${g.stops[1]}99, transparent 70%),` +
+      `#08080f`
+    );
+  }
+  return `radial-gradient(80% 60% at 90% 6%, ${g.stops[0]}29, ${g.stops[1]}1f 45%, transparent 75%), #ffffff`;
+}
 
 export const COLOR_THEME_OPTIONS: { key: ColorTheme; name: string; bg: string; accent: string; note?: string }[] = [
   { key: "dark_tech",      name: "Dark Tech",      bg: "#262624", accent: "#38bdf8" },
@@ -88,6 +157,13 @@ export const COLOR_THEME_OPTIONS: { key: ColorTheme; name: string; bg: string; a
   { key: "pastel_purple",  name: "Pastel Purple",  bg: "#f5f0ff", accent: "#7c3aed" },
   { key: "editorial",      name: "Editorial",      bg: "#fafaf5", accent: "#dc2626" },
   { key: "warm_cream",     name: "Warm Cream",     bg: "#fef9e7", accent: "#d97706" },
+  { key: "neon_aurora",    name: "Neon Aurora",    bg: "#ffffff", accent: "#c026d3", note: "Vibrant neon · white" },
+  { key: "emerald_lux",    name: "Emerald Lux",    bg: "#ffffff", accent: "#059669", note: "Emerald + gold · white" },
+  { key: "sunset_coral",   name: "Sunset Coral",   bg: "#fff5f0", accent: "#f97316", note: "Warm coral gradient · light" },
+  { key: "mono_slate",     name: "Mono Slate",     bg: "#fafafa", accent: "#6366f1", note: "Swiss minimal · grayscale" },
+  { key: "grid_light",     name: "Faded Grid",     bg: "#ffffff", accent: "#1a1a1a", note: "B&W tech grid · light" },
+  { key: "gradient_mesh",  name: "Mesh Gradient",  bg: "#0b0b14", accent: "#a855f7", note: "Dark glowing gradient · pick color" },
+  { key: "gradient_geo",   name: "Geo Shapes",     bg: "#ffffff", accent: "#a855f7", note: "Light gradient + shapes · pick color" },
   { key: "sketch_notes",   name: "Sketch Notes",   bg: "#fdfcf7", accent: "#2563eb", note: "Hand-drawn doodle · crisp text" },
   { key: "cartoon_doodle", name: "Cartoon Doodle", bg: "#ffffff", accent: "#16a34a", note: "Illustrated cartoon · AI-drawn, may garble text" },
 ];
@@ -137,6 +213,7 @@ export interface RawPost {
   imagePrompt?: string | null;
   includeImage?: boolean;
   colorTheme?: ColorTheme;
+  gradientPreset?: GradientPreset;
   brandHandle?: string | null;
   aiCostUsd?: number;
   createdAt: string;
@@ -164,6 +241,7 @@ export interface Post {
   imagePrompt: string | null;
   includeImage: boolean;
   colorTheme: ColorTheme;
+  gradientPreset: GradientPreset;
   brandHandle: string | null;
   aiCostUsd: number;
   createdAt: string;
@@ -229,6 +307,7 @@ export function normalisePost(raw: RawPost): Post {
     imagePrompt: raw.imagePrompt ?? null,
     includeImage: raw.includeImage ?? false,
     colorTheme: raw.colorTheme ?? "dark_tech",
+    gradientPreset: raw.gradientPreset ?? "indigo",
     brandHandle: raw.brandHandle ?? null,
     aiCostUsd: raw.aiCostUsd ?? 0,
     createdAt: raw.createdAt,
@@ -306,6 +385,7 @@ export interface GenerateBody {
   brief?: string;
   generateImage?: boolean;
   colorTheme?: ColorTheme;
+  gradientPreset?: GradientPreset;
   brandHandle?: string;
   provider?: AiProvider;
 }
@@ -321,6 +401,7 @@ export async function createManualPost(body: {
   topic?: string;
   hashtags?: string[];
   colorTheme?: ColorTheme;
+  gradientPreset?: GradientPreset;
   brandHandle?: string;
 }): Promise<Post> {
   const res = await api.post<ApiEnvelope<RawPost>>("/agent/manual", body);
@@ -349,6 +430,7 @@ export interface RegenerateImageResult {
   imageGoogleDriveUrl: string;
   imagePrompt: string;
   colorTheme?: ColorTheme;
+  gradientPreset?: GradientPreset;
   brandHandle?: string | null;
 }
 
@@ -356,12 +438,14 @@ export async function regenerateImage(
   postId: string,
   colorTheme?: ColorTheme,
   brandHandle?: string | null,
-  provider?: AiProvider
+  provider?: AiProvider,
+  gradientPreset?: GradientPreset
 ): Promise<RegenerateImageResult> {
   const res = await api.post<ApiEnvelope<RegenerateImageResult>>(
     `/agent/${postId}/regenerate-image`,
     {
       ...(colorTheme ? { colorTheme } : {}),
+      ...(gradientPreset ? { gradientPreset } : {}),
       ...(brandHandle !== undefined ? { brandHandle } : {}),
       ...(provider ? { provider } : {}),
     }
@@ -489,6 +573,7 @@ export interface CarouselGenerateBody {
   slideStyle?: SlideStyle;
   captionLength?: CaptionLength;
   colorTheme?: ColorTheme;
+  gradientPreset?: GradientPreset;
   brandHandle?: string;
   brandHandleType?: "account" | "topic";
   provider?: AiProvider;
@@ -541,7 +626,13 @@ export interface AutopilotConfig {
   postType: string;
   generateImage: boolean;
   colorTheme: ColorTheme;
+  gradientPreset: GradientPreset;
   brandHandle: string | null;
+  postFormat: PostFormat;
+  slideStyle: SlideStyle;
+  slideCount: number;
+  captionLength: CaptionLength;
+  brandHandleType: "account" | "topic";
   lastRunAt?: string | null;
   lastError?: string | null;
 }

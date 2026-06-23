@@ -7,22 +7,42 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
+import { TimePicker } from "@/components/ui/time-picker";
 import PostTable from "@/components/posts/PostTable";
 import {
   fetchAutopilot,
   saveAutopilot,
   getApiErrorMessage,
   COLOR_THEME_OPTIONS,
+  isGradientTheme,
   type AutopilotConfig,
   type AutopilotMode,
   type AiProvider,
   type ColorTheme,
+  type GradientPreset,
+  type PostFormat,
+  type SlideStyle,
+  type CaptionLength,
 } from "@/lib/api";
+import { GradientPicker } from "@/components/generate/GradientPicker";
 import { cn } from "@/lib/utils";
-import { Bot, Loader2, Save, ShieldCheck, Send, Cpu, Gem, Image as ImageIcon, Inbox } from "lucide-react";
+import {
+  Bot,
+  Loader2,
+  Save,
+  ShieldCheck,
+  Send,
+  Cpu,
+  Gem,
+  Image as ImageIcon,
+  Inbox,
+  FileText,
+  GalleryHorizontalEnd,
+  Type,
+  LayoutTemplate,
+} from "lucide-react";
 
 // UI order Mon→Sun mapped to JS day numbers.
 const DAYS: { label: string; value: number }[] = [
@@ -45,9 +65,21 @@ const PROVIDERS: { key: AiProvider; label: string; icon: React.ElementType }[] =
   { key: "claude", label: "Claude", icon: Gem },
 ];
 
-function hhmm(h: number, m: number): string {
-  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
-}
+const FORMATS: { key: PostFormat; label: string; sub: string; icon: React.ElementType }[] = [
+  { key: "text", label: "Text post", sub: "A normal post — optionally with a cover image", icon: FileText },
+  { key: "carousel", label: "Carousel", sub: "A multi-slide swipeable document", icon: GalleryHorizontalEnd },
+];
+
+const SLIDE_STYLES: { key: SlideStyle; label: string; sub: string; icon: React.ElementType }[] = [
+  { key: "text", label: "Text slides", sub: "Clean typographic slides", icon: Type },
+  { key: "image", label: "Designed slides", sub: "Rendered slides with icons + accents", icon: LayoutTemplate },
+];
+
+const CAPTIONS: { key: CaptionLength; label: string }[] = [
+  { key: "short", label: "Short" },
+  { key: "standard", label: "Standard" },
+  { key: "detailed", label: "Detailed" },
+];
 
 export default function AutopilotPage() {
   const [cfg, setCfg] = React.useState<AutopilotConfig | null>(null);
@@ -145,16 +177,11 @@ export default function AutopilotPage() {
 
             {/* Time */}
             <div className="space-y-2">
-              <Label htmlFor="ap-time">Time (your local time)</Label>
-              <Input
-                id="ap-time"
-                type="time"
-                value={hhmm(cfg.hour, cfg.minute)}
-                onChange={(e) => {
-                  const [h, m] = e.target.value.split(":").map(Number);
-                  patch({ hour: h || 0, minute: m || 0 });
-                }}
-                className="w-36"
+              <Label>Time (your local time)</Label>
+              <TimePicker
+                hour={cfg.hour}
+                minute={cfg.minute}
+                onChange={(h, m) => patch({ hour: h, minute: m })}
               />
             </div>
 
@@ -216,20 +243,123 @@ export default function AutopilotPage() {
               </div>
             </div>
 
-            {/* Image */}
+            {/* Post format */}
             <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Label className="flex items-center gap-1.5">
-                  <ImageIcon className="h-4 w-4" />
-                  Generate a cover image
-                </Label>
-                <Switch
-                  checked={cfg.generateImage}
-                  onCheckedChange={(v) => patch({ generateImage: v })}
-                />
+              <Label>Post format</Label>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {FORMATS.map((f) => {
+                  const Icon = f.icon;
+                  const active = (cfg.postFormat ?? "text") === f.key;
+                  return (
+                    <button
+                      key={f.key}
+                      type="button"
+                      onClick={() => patch({ postFormat: f.key })}
+                      className={cn(
+                        "flex items-start gap-2 rounded-lg border p-3 text-left transition-colors",
+                        active ? "border-primary bg-primary/5" : "border-border hover:bg-accent"
+                      )}
+                    >
+                      <Icon className={cn("mt-0.5 h-4 w-4", active ? "text-primary" : "text-muted-foreground")} />
+                      <span>
+                        <span className="block text-sm font-medium text-foreground">{f.label}</span>
+                        <span className="block text-xs text-muted-foreground">{f.sub}</span>
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
-              {cfg.generateImage && (
-                <div className="flex flex-wrap gap-2 pt-1">
+            </div>
+
+            {/* Text-post cover image toggle */}
+            {(cfg.postFormat ?? "text") === "text" && (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label className="flex items-center gap-1.5">
+                    <ImageIcon className="h-4 w-4" />
+                    Generate a cover image
+                  </Label>
+                  <Switch
+                    checked={cfg.generateImage}
+                    onCheckedChange={(v) => patch({ generateImage: v })}
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Carousel controls */}
+            {cfg.postFormat === "carousel" && (
+              <div className="space-y-4">
+                {/* Slide style */}
+                <div className="space-y-2">
+                  <Label>Slide style</Label>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {SLIDE_STYLES.map((s) => {
+                      const Icon = s.icon;
+                      const active = (cfg.slideStyle ?? "text") === s.key;
+                      return (
+                        <button
+                          key={s.key}
+                          type="button"
+                          onClick={() => patch({ slideStyle: s.key })}
+                          className={cn(
+                            "flex items-start gap-2 rounded-lg border p-3 text-left transition-colors",
+                            active ? "border-primary bg-primary/5" : "border-border hover:bg-accent"
+                          )}
+                        >
+                          <Icon className={cn("mt-0.5 h-4 w-4", active ? "text-primary" : "text-muted-foreground")} />
+                          <span>
+                            <span className="block text-sm font-medium text-foreground">{s.label}</span>
+                            <span className="block text-xs text-muted-foreground">{s.sub}</span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Slide count */}
+                <div className="space-y-2">
+                  <Label>Slides: {cfg.slideCount ?? 6}</Label>
+                  <input
+                    type="range"
+                    min={3}
+                    max={10}
+                    value={cfg.slideCount ?? 6}
+                    onChange={(e) => patch({ slideCount: Number(e.target.value) })}
+                    className="w-full max-w-md accent-[hsl(var(--primary))]"
+                  />
+                </div>
+
+                {/* Caption length */}
+                <div className="space-y-2">
+                  <Label>Caption length</Label>
+                  <div className="flex flex-wrap gap-2">
+                    {CAPTIONS.map((c) => (
+                      <button
+                        key={c.key}
+                        type="button"
+                        onClick={() => patch({ captionLength: c.key })}
+                        className={cn(
+                          "rounded-md border px-3 py-1.5 text-xs font-medium transition-colors",
+                          (cfg.captionLength ?? "short") === c.key
+                            ? "border-primary bg-primary/10 text-primary"
+                            : "border-border text-muted-foreground hover:bg-accent"
+                        )}
+                      >
+                        {c.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Theme — used by cover images AND carousel slides */}
+            {(cfg.postFormat === "carousel" || cfg.generateImage) && (
+              <div className="space-y-2">
+                <Label>Theme</Label>
+                <div className="flex flex-wrap gap-2">
                   {COLOR_THEME_OPTIONS.map((t) => (
                     <button
                       key={t.key}
@@ -250,8 +380,17 @@ export default function AutopilotPage() {
                     </button>
                   ))}
                 </div>
-              )}
-            </div>
+                {isGradientTheme(cfg.colorTheme) && (
+                  <div className="space-y-1.5 pt-1">
+                    <Label className="text-xs text-muted-foreground">Gradient color</Label>
+                    <GradientPicker
+                      value={(cfg.gradientPreset ?? "indigo") as GradientPreset}
+                      onChange={(g) => patch({ gradientPreset: g })}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
 
             {cfg.lastError && (
               <p className="text-xs text-destructive">Last run error: {cfg.lastError}</p>

@@ -17,12 +17,15 @@ import {
   imageProxyUrl,
   getApiErrorMessage,
   getAiProvider,
+  isGradientTheme,
   type Post,
   type ColorTheme,
+  type GradientPreset,
   COLOR_THEME_OPTIONS,
   IMAGE_UPLOAD_ACCEPT,
   IMAGE_UPLOAD_HINT,
 } from "@/lib/api";
+import { GradientPicker } from "@/components/generate/GradientPicker";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import LinkedInPreview from "./LinkedInPreview";
@@ -70,6 +73,7 @@ export default function PostReviewEditor({ draft, onDone, onDiscard }: PostRevie
   const [imageRegenerating, setImageRegenerating] = useState(false);
   const [imageUploading, setImageUploading] = useState(false);
   const [selectedTheme, setSelectedTheme] = useState<ColorTheme>(draft.colorTheme ?? "dark_tech");
+  const [gradientPreset, setGradientPreset] = useState<GradientPreset>(draft.gradientPreset ?? "indigo");
   const [brandHandle, setBrandHandle] = useState(draft.brandHandle ?? "");
   const [showThemePicker, setShowThemePicker] = useState(false);
   const [showPreview, setShowPreview] = useState(true);
@@ -116,7 +120,13 @@ export default function PostReviewEditor({ draft, onDone, onDiscard }: PostRevie
     setShowThemePicker(false);
     setError(null);
     try {
-      const result = await regenerateImage(draft.id, selectedTheme, brandHandle.trim() || null, getAiProvider());
+      const result = await regenerateImage(
+        draft.id,
+        selectedTheme,
+        brandHandle.trim() || null,
+        getAiProvider(),
+        isGradientTheme(selectedTheme) ? gradientPreset : undefined
+      );
       setImageUrl(imageProxyUrl(result.imageGoogleDriveId));
       setIncludeImage(true);
     } catch (e) {
@@ -302,6 +312,12 @@ export default function PostReviewEditor({ draft, onDone, onDiscard }: PostRevie
                   </button>
                 ))}
               </div>
+              {isGradientTheme(selectedTheme) && (
+                <div className="space-y-1.5 pt-1">
+                  <p className="text-xs font-medium text-foreground">Gradient color</p>
+                  <GradientPicker value={gradientPreset} onChange={setGradientPreset} />
+                </div>
+              )}
               <div className="space-y-1 pt-1">
                 <Label className="text-xs">
                   Corner handle <span className="text-muted-foreground">(optional)</span>

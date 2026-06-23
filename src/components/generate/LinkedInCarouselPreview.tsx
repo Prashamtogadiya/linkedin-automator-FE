@@ -2,7 +2,15 @@
 
 import React, { useState } from "react";
 import { ThumbsUp, MessageSquare, Repeat2, Send, Globe, ChevronLeft, ChevronRight, FileText } from "lucide-react";
-import { imageProxyUrl, type Slide, type ColorTheme } from "@/lib/api";
+import {
+  imageProxyUrl,
+  isGradientTheme,
+  gradientAccentColor,
+  gradientThemeBg,
+  type Slide,
+  type ColorTheme,
+  type GradientPreset,
+} from "@/lib/api";
 import { useAuth } from "@/hooks/useAuth";
 
 // Mirrors the backend square-slide / text-PDF palettes so the preview matches
@@ -14,6 +22,13 @@ const PALETTES: Record<string, { bg: string; fg: string; accent: string; muted: 
   pastel_purple: { bg: "#f5f0ff", fg: "#2a1b3d", accent: "#7c3aed", muted: "#7a6e90" },
   editorial: { bg: "#fafaf5", fg: "#1a1a1a", accent: "#dc2626", muted: "#6b6b66" },
   warm_cream: { bg: "#fef9e7", fg: "#3a2e10", accent: "#d97706", muted: "#8a7a4a" },
+  neon_aurora: { bg: "#ffffff", fg: "#1a0b2e", accent: "#c026d3", muted: "#8b7a9e" },
+  emerald_lux: { bg: "#ffffff", fg: "#052e1a", accent: "#059669", muted: "#5f7d70" },
+  sunset_coral: { bg: "#fff5f0", fg: "#4a1f12", accent: "#f97316", muted: "#9e7a6a" },
+  mono_slate: { bg: "#fafafa", fg: "#18181b", accent: "#6366f1", muted: "#71717a" },
+  grid_light: { bg: "#ffffff", fg: "#111827", accent: "#1a1a1a", muted: "#6b7280" },
+  gradient_mesh: { bg: "#0b0b14", fg: "#f5f3ff", accent: "#c4b5fd", muted: "#9a92b5" },
+  gradient_geo: { bg: "#ffffff", fg: "#1a1330", accent: "#6d28d9", muted: "#7c7391" },
   sketch_notes: { bg: "#fdfcf7", fg: "#1f2937", accent: "#2563eb", muted: "#6b7280" },
   cartoon_doodle: { bg: "#ffffff", fg: "#111827", accent: "#16a34a", muted: "#6b7280" },
 };
@@ -36,6 +51,7 @@ export default function LinkedInCarouselPreview({
   caption,
   slides,
   colorTheme = "dark_tech",
+  gradientPreset = "indigo",
   brandHandle,
   documentTitle,
   className,
@@ -43,6 +59,7 @@ export default function LinkedInCarouselPreview({
   caption: string;
   slides: Slide[];
   colorTheme?: ColorTheme;
+  gradientPreset?: GradientPreset;
   brandHandle?: string | null;
   documentTitle?: string | null;
   className?: string;
@@ -52,7 +69,12 @@ export default function LinkedInCarouselPreview({
   const [page, setPage] = useState(0);
 
   const name = user?.name ?? "Your Name";
-  const p = PALETTES[colorTheme] || PALETTES.dark_tech;
+  const base = PALETTES[colorTheme] || PALETTES.dark_tech;
+  const gradient = isGradientTheme(colorTheme);
+  const p = gradient
+    ? { ...base, accent: gradientAccentColor(gradientPreset, colorTheme === "gradient_mesh") }
+    : base;
+  const slideBg = gradient ? gradientThemeBg(colorTheme, gradientPreset) : base.bg;
 
   const body = (caption ?? "").trim();
   const tooLong = body.length > TRUNCATE_AT;
@@ -125,23 +147,8 @@ export default function LinkedInCarouselPreview({
               style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain", background: p.bg }}
             />
           ) : (
-            // Text slide — render the styled slide so the preview matches the PDF.
-            <div style={{ position: "absolute", inset: 0, background: p.bg, color: p.fg, display: "flex", flexDirection: "column", padding: "9%" }}>
-              <span style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 6, background: p.accent }} />
-              <div style={{ textAlign: "right", fontSize: 13, fontWeight: 600, color: p.muted }}>{i + 1} / {total}</div>
-              <div style={{ flex: 1, overflow: "hidden", marginTop: 12 }}>
-                {slide?.title && (
-                  <p style={{ color: p.accent, fontWeight: 800, lineHeight: 1.15, fontSize: i === 0 ? 30 : 25, margin: 0 }}>{slide.title}</p>
-                )}
-                {slide?.body && (
-                  <p style={{ color: p.fg, lineHeight: 1.4, fontSize: 17, marginTop: 14 }}>{slide.body}</p>
-                )}
-              </div>
-              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, fontWeight: 700 }}>
-                <span style={{ color: p.muted }}>{brandHandle || ""}</span>
-                {i < total - 1 && <span style={{ color: p.accent }}>Swipe →</span>}
-              </div>
-            </div>
+            // Text slide — render the designed slide so the preview matches the PDF.
+            <DocTextSlide slide={slide} i={i} total={total} p={p} bg={slideBg} brandHandle={brandHandle} />
           )}
 
           {/* Page counter */}
@@ -206,6 +213,108 @@ export default function LinkedInCarouselPreview({
             {label}
           </div>
         ))}
+      </div>
+    </div>
+  );
+}
+
+// Split a body into scannable points — mirrors bulletsFromBody() in the backend
+// slide renderer so the content slide matches the published PDF.
+function bulletsFromBody(body?: string, max = 3): string[] {
+  return String(body ?? "")
+    .split(/(?:[.;]\s+|•|\n|\s→\s)/)
+    .map((s) => s.trim().replace(/[.;]+$/, ""))
+    .filter((s) => s.length >= 3)
+    .slice(0, max);
+}
+
+/**
+ * One designed text document slide (cover → content → cta flow, accent bar, slide
+ * counter, watermark number, scannable bullets, progress segments, brand footer)
+ * — mirrors the backend SVG slide system so the feed preview matches the PDF.
+ */
+function DocTextSlide({
+  slide,
+  i,
+  total,
+  p,
+  bg,
+  brandHandle,
+}: {
+  slide?: Slide;
+  i: number;
+  total: number;
+  p: { bg: string; fg: string; accent: string; muted: string };
+  bg: string;
+  brandHandle?: string | null;
+}) {
+  const kind = i === 0 ? "cover" : i === total - 1 ? "cta" : "content";
+  const isLast = i === total - 1;
+  const bullets = kind === "content" ? bulletsFromBody(slide?.body) : [];
+
+  return (
+    <div style={{ position: "absolute", inset: 0, background: bg, color: p.fg, display: "flex", flexDirection: "column", padding: "8%" }}>
+      <span style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 6, background: p.accent }} />
+
+      {kind === "content" && (
+        <span style={{ position: "absolute", right: 14, top: -10, fontSize: 150, fontWeight: 800, lineHeight: 1, color: p.accent, opacity: 0.07, pointerEvents: "none" }}>
+          {String(i + 1).padStart(2, "0")}
+        </span>
+      )}
+
+      <div style={{ textAlign: "right", fontSize: 13, fontWeight: 600, color: p.muted }}>{i + 1} / {total}</div>
+
+      <div style={{ position: "relative", flex: 1, overflow: "hidden", marginTop: 10, display: "flex", flexDirection: "column", justifyContent: kind === "content" ? "flex-start" : "center" }}>
+        {kind === "cover" && (
+          <>
+            <span style={{ fontSize: 13, fontWeight: 700, letterSpacing: 2, textTransform: "uppercase", color: p.accent }}>
+              {brandHandle || "Carousel"}
+            </span>
+            {slide?.title && <p style={{ color: p.fg, fontWeight: 800, lineHeight: 1.12, fontSize: 33, margin: "10px 0 0" }}>{slide.title}</p>}
+            <span style={{ display: "block", height: 5, width: 56, borderRadius: 3, background: p.accent, marginTop: 16 }} />
+            {slide?.body && <p style={{ color: p.muted, lineHeight: 1.4, fontSize: 18, marginTop: 18 }}>{slide.body}</p>}
+          </>
+        )}
+
+        {kind === "content" && (
+          <>
+            {slide?.title && <p style={{ color: p.accent, fontWeight: 800, lineHeight: 1.15, fontSize: 27, margin: 0 }}>{slide.title}</p>}
+            <span style={{ display: "block", height: 5, width: 46, borderRadius: 3, background: p.accent, margin: "12px 0 18px" }} />
+            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              {(bullets.length ? bullets : slide?.body ? [slide.body] : []).map((b, bi) => (
+                <div key={bi} style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
+                  <span style={{ marginTop: 9, width: 9, height: 9, borderRadius: "50%", background: p.accent, flexShrink: 0 }} />
+                  <span style={{ color: p.fg, fontSize: 17, lineHeight: 1.35 }}>{b}</span>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+
+        {kind === "cta" && (
+          <>
+            {slide?.title && <p style={{ color: p.fg, fontWeight: 800, lineHeight: 1.12, fontSize: 30, margin: 0 }}>{slide.title}</p>}
+            <span style={{ display: "block", height: 5, width: 56, borderRadius: 3, background: p.accent, marginTop: 16 }} />
+            {slide?.body && <p style={{ color: p.accent, fontWeight: 500, lineHeight: 1.4, fontSize: 18, marginTop: 18 }}>{slide.body}</p>}
+            {brandHandle && (
+              <span style={{ alignSelf: "flex-start", marginTop: 18, borderRadius: 999, padding: "6px 16px", fontSize: 15, fontWeight: 700, background: p.accent, color: p.bg }}>
+                Follow {brandHandle}
+              </span>
+            )}
+          </>
+        )}
+      </div>
+
+      {/* Progress segments */}
+      <div style={{ display: "flex", gap: 5, marginBottom: 8 }}>
+        {Array.from({ length: total }).map((_, si) => (
+          <span key={si} style={{ height: 5, flex: 1, borderRadius: 3, background: si <= i ? p.accent : "rgba(127,127,127,0.22)" }} />
+        ))}
+      </div>
+
+      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, fontWeight: 700 }}>
+        <span style={{ color: p.muted }}>{brandHandle || ""}</span>
+        <span style={{ color: p.accent }}>{isLast ? "♥ Save" : "Swipe →"}</span>
       </div>
     </div>
   );

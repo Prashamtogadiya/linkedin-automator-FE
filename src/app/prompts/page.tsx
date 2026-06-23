@@ -69,6 +69,20 @@ const THEME_IMAGE: Record<ColorTheme, string> = {
     "Bold editorial magazine cover illustrating {topic}. Warm cream background (#fafaf5). Stark near-black shapes (#1c1c1c) with a single red accent (#dc2626). Newspaper aesthetic, dramatic high-contrast minimal composition, angular, generous negative space. Abstract and conceptual — not literal.",
   warm_cream:
     "Warm event-poster cover illustrating {topic}. Cream background (#fef9e7). Energetic amber (#d97706, #f59e0b) and charcoal (#1a1a1a) flat shapes. Modern flyer aesthetic, friendly and bold, well-spaced. Abstract and conceptual — not literal.",
+  neon_aurora:
+    "Vivid neon-on-white cover illustrating {topic}. Clean white background (#ffffff). Bright flat shapes in fuchsia (#c026d3), violet (#7c3aed) and cyan (#0891b2), energetic modern SaaS aesthetic, airy, lots of white space. Abstract and conceptual — not literal.",
+  emerald_lux:
+    "Premium emerald cover illustrating {topic}. Clean white background (#ffffff). Crisp flat shapes in emerald (#059669) and gold (#d97706), calm high-end editorial-tech aesthetic, generous white space. Abstract and conceptual — not literal.",
+  sunset_coral:
+    "Warm sunset cover illustrating {topic}. Soft coral-cream gradient background (#fff5f0 to #ffe3d3). Energetic flat shapes in orange (#f97316), pink (#ec4899) and amber (#f59e0b), friendly modern creator aesthetic, airy and well-spaced. Abstract and conceptual — not literal.",
+  mono_slate:
+    "Swiss minimal cover illustrating {topic}. Near-white background (#fafafa). Grayscale composition with a single electric-indigo accent (#6366f1), hairline rules, sharp geometric shapes, maximum whitespace, typography-led editorial restraint. Abstract and conceptual — not literal.",
+  grid_light:
+    "Monochrome blueprint cover illustrating {topic} on a clean white background (#ffffff) with a faint black technical grid and small \"+\" tick marks that are crisp in the center and fade to the edges. Strictly black, white and gray — precise thin lines and flat shapes, a single black accent, developer/technical aesthetic, crisp white space. Abstract and conceptual — not literal.",
+  gradient_mesh:
+    "Vivid glassmorphic mesh-gradient cover illustrating {topic} on a DARK canvas (#0b0b14). Large soft-blurred gradient blobs in indigo (#6366f1), violet (#a855f7) and pink (#ec4899) glowing from the top, bottom and corners, frosted dark cards, premium modern aesthetic, the center kept readable. Abstract and conceptual — not literal.",
+  gradient_geo:
+    "Light gradient + geometric-shapes cover illustrating {topic} on a WHITE canvas (#ffffff). Soft pastel gradient wash (indigo #6366f1 to violet #a855f7 to pink #ec4899) in the top-right corner, sharp thin outline rings, a filled triangle and small dots at the edges, crisp white cards, airy. Abstract and conceptual — not literal.",
   sketch_notes:
     "Hand-drawn sketchnote cover illustrating {topic} on warm off-white paper (#fdfcf7). Marker-style doodles, thin ink outlines, four-point stars and small curved arrows, marker colors blue/green/red/amber/violet. Simple doodle icons (database, gear, cloud, lightbulb) tied to the topic. Friendly developer whiteboard aesthetic, clean and uncluttered.",
   cartoon_doodle:
@@ -116,6 +130,46 @@ const THEME_SVG_STYLE: Partial<Record<ColorTheme, string>> = {
 - Accent palette: #d97706 (amber), #1a1a1a (charcoal black), #f59e0b (bright amber), #78716c (warm gray). High-contrast amber-on-cream and black-on-cream.
 - Text: #1a1a1a headings (font-weight=800), #292524 body, #57534e muted.
 - Look: warm event-poster / creative community style. Energetic amber+black on cream. Modern event flyer — bold, friendly, well-structured.`,
+  neon_aurora: `\
+- Background: clean white gradient (#ffffff -> #faf5ff -> #ffffff) spanning the full canvas. Add 2-3 large soft blurred blobs in light pink/violet/cyan (fill-opacity 0.06-0.10) for a subtle aurora tint. Keep it bright and airy.
+- Card fills: #ffffff with 1px rgba(192,38,211,0.18) stroke, rx=22. Light shadow via feDropShadow (dy=5, stdDeviation=12, flood-opacity=0.10). NO dark glows.
+- Accent palette (use 3-4 together): #c026d3 (fuchsia), #7c3aed (violet), #0891b2 (cyan), #db2777 (pink). Use a different vivid accent per card/section for an energetic multi-color feel.
+- Text: #1a0b2e headings (font-weight 800), #4a3a5e body, #8b7a9e muted.
+- Look: vibrant neon-on-white — bright, modern, high-energy SaaS infographic. Colorful accents on a clean white canvas, lots of white space.`,
+  emerald_lux: `\
+- Background: clean white gradient (#ffffff -> #ecfdf5 -> #ffffff) spanning the full canvas. Add 2-3 faint mint/gold blurred circles (fill-opacity 0.05-0.08). Bright and premium.
+- Card fills: #ffffff with 1px rgba(5,150,105,0.20) stroke, rx=18. Light shadow via feDropShadow (dy=5, stdDeviation=12, flood-opacity=0.10). NO dark glows.
+- Accent palette: #059669 (emerald), #d97706 (gold), #0d9488 (teal), #15803d (deep green). Emerald is primary; reserve gold for a single most-important highlight.
+- Text: #052e1a headings (font-weight 800), #2f5d4a body, #5f7d70 muted.
+- Look: premium emerald + gold on white — calm, expensive, editorial-tech. Crisp green accents, generous white space, high-end.`,
+  sunset_coral: `\
+- Background: warm sunset gradient (#fff5f0 -> #ffe3d3 -> #fff0f5) spanning the full canvas. Add 2-3 soft coral/pink decorative blurred circles (fill-opacity 0.06-0.10) for a warm glow.
+- Card fills: rgba(249,115,22,0.06) with 1px rgba(249,115,22,0.18) stroke, rx=20. Soft warm shadow via feDropShadow (dy=4, stdDeviation=10, flood-opacity 0.12). NO dark glows — keep it light and airy.
+- Accent palette: #f97316 (orange), #ec4899 (pink), #f59e0b (amber), #fb7185 (coral). Use a different warm accent per section for an energetic gradient feel.
+- Text: #4a1f12 headings (font-weight 800), #7a4030 body, #9e7a6a muted.
+- Look: vibrant sunset / creator-energy — coral-orange-pink warmth on a light canvas. Friendly, bold, modern. Each section gets its own warm accent.`,
+  mono_slate: `\
+- Background: near-white gradient (#fafafa -> #f4f4f5 -> #fafafa) spanning the full canvas. Keep it clean and almost flat — at most one very faint light-gray circle (fill-opacity 0.04). Maximum whitespace.
+- Card fills: #ffffff with a 1px hairline #e4e4e7 border, rx=10 (sharp, minimal). Very light shadow via feDropShadow (dy=2, stdDeviation=6, flood-opacity 0.06). NO glows.
+- Accent palette: #6366f1 (electric indigo) used SPARINGLY on one key element per zone, plus #18181b (near-black) and grayscale (#71717a, #a1a1aa). Everything else is monochrome.
+- Text: #18181b headings (font-weight 800, large, typographic), #3f3f46 body, #71717a muted.
+- Look: Swiss minimal / typography-led — grayscale with a single electric-indigo accent. Lots of whitespace, hairline rules, sharp clean structure. Editorial restraint.`,
+  grid_light: `\
+- Background: clean white (#ffffff), STRICTLY BLACK-AND-WHITE — no colored accents anywhere. FIRST paint a full-canvas white rect, THEN draw a faint technical GRID: <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse"><path d="M48 0H0V48" fill="none" stroke="#dadde3" stroke-width="1.2"/></pattern>. ALSO add "+" tick marks at major intersections: <pattern id="plus" width="96" height="96" patternUnits="userSpaceOnUse"><path d="M48 41V55M41 48H55" fill="none" stroke="#b7bcc6" stroke-width="1.8" stroke-linecap="round"/></pattern>. Overlay BOTH with a radial luminance MASK so they are crisp in the CENTER and fade smoothly to nothing toward the borders: <radialGradient id="gfade" cx="50%" cy="40%" r="62%"><stop offset="0" stop-color="#ffffff" stop-opacity="1"/><stop offset="0.6" stop-color="#ffffff" stop-opacity="0.5"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient> via <mask id="gmask"><rect width="1200" height="1500" fill="url(#gfade)"/></mask>. Paint <rect width="1200" height="1500" fill="url(#grid)" mask="url(#gmask)"/> then <rect width="1200" height="1500" fill="url(#plus)" mask="url(#gmask)"/>. Add a soft DARK CENTER vignette: a full-canvas radial gradient from #1a1a1a at 0.05 opacity (center) to transparent (edges).
+- Card fills: #ffffff with 1px #e2e8f0 border, rx=14. Light shadow via feDropShadow (dy=4, stdDeviation=12, flood-opacity 0.08). NO glows.
+- Accent palette: BLACK AND GRAYS ONLY — #1a1a1a (near-black, the single key accent), #404040 and #525252 (grays). Absolutely no blue/indigo/color.
+- Text: #111827 headings (font-weight 800), #374151 body, #6b7280 muted.
+- Look: monochrome developer / blueprint aesthetic — a black-on-white technical grid with "+" tick marks, sharp in the center and fading at the edges, crisp white space, a single black accent. Precise, premium, strictly black-and-white.`,
+  gradient_mesh: `\
+- Background: a DARK canvas (#0b0b14). Paint 4-5 LARGE soft-blurred circles ("gradient blobs") in #6366f1, #a855f7 and #ec4899, each with a heavy feGaussianBlur (stdDeviation ~80-100) so they read as soft glows, positioned around the TOP, BOTTOM and CORNERS so the center stays readable. Then lay a subtle dark overlay (#0b0b14 at ~0.28 opacity) over everything to keep the middle legible.
+- Card fills: frosted dark glass — rgba(255,255,255,0.05) with 1px rgba(255,255,255,0.12) stroke, rx=22. Drop shadow via feDropShadow (dy=6, stdDeviation=14, flood-opacity 0.50).
+- Accent: #c4b5fd (a light tint of the gradient) for hero numbers, key icons and the footer bar. Text: #f5f3ff headings, #d8d2e8 body, #9a92b5 muted.
+- Look: vivid glassmorphic mesh-gradient on dark — glowing color blobs, frosted cards, premium and modern.`,
+  gradient_geo: `\
+- Background: a WHITE canvas (#ffffff). Add a SOFT gradient wash in #6366f1 -> #a855f7 -> #ec4899 in the TOP-RIGHT corner (a large radial gradient at ~0.16 opacity fading to transparent). Scatter sharp GEOMETRIC SHAPES — thin outline rings (stroke only, no fill), one filled triangle, and small dots — in those gradient colors at low opacity (0.12-0.16), kept to the EDGES/CORNERS, NEVER over text.
+- Card fills: #ffffff with 1px #ece8f5 border, rx=16. Light shadow via feDropShadow (dy=4, stdDeviation=12, flood-opacity 0.08). NO glows.
+- Accent: #6d28d9 (a darker shade of the gradient) for the hero number, icons and footer. Text: #1a1330 headings, #463a5e body, #7c7391 muted.
+- Look: light, airy gradient + geometric shapes — soft pastel corner wash, crisp white cards, sharp accent shapes at the edges.`,
   sketch_notes: `\
 - Background: warm paper off-white gradient (#fdfcf7 -> #f7f4ea -> #fdfcf7) spanning the full canvas. Add a faint notebook feel: 3-4 very light horizontal ruled guide lines (stroke #e7e2d2, stroke-width 1, opacity 0.5) behind everything, plus a subtle left margin line (stroke #f0c9c0, opacity 0.4). Scatter 5-7 tiny hand-drawn doodle accents (four-point stars, sparkles, small asterisks, mini curved arrows) in the marker colors at opacity 0.5 around the EDGES and gaps only — NEVER over text.
 - HAND-DRAWN ROUGHEN FILTER (mandatory): inside <defs> define exactly <filter id="rough" x="-25%" y="-25%" width="150%" height="150%"><feTurbulence type="turbulence" baseFrequency="0.012" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3" xChannelSelector="R" yChannelSelector="G"/></filter>. The wide -25%/150% filter region is REQUIRED so displaced border pixels are never clipped (a tight region breaks card corners and edges). Apply filter="url(#rough)" ONLY to decorative strokes — card borders, dividers, arrows, underlines, icon outlines, the mascot, doodle accents. Keep every roughened rect's stroke fully INSIDE the canvas with >= 8px margin from any edge so the displacement never pushes it off-canvas. ABSOLUTELY NEVER apply it (or any rotation) to <text> elements: lettering must stay perfectly crisp, upright and legible.

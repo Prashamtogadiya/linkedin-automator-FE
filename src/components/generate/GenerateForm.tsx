@@ -9,7 +9,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import type { GenerateBody, GenerateMode, ColorTheme, AiProvider } from "@/lib/api";
-import { COLOR_THEME_OPTIONS, getAiProvider, setAiProvider } from "@/lib/api";
+import { COLOR_THEME_OPTIONS, getAiProvider, setAiProvider, isGradientTheme, type GradientPreset } from "@/lib/api";
+import { GradientPicker } from "@/components/generate/GradientPicker";
 import { Zap, FileText, Loader2, Sparkles, Image as ImageIcon, Ban, Upload, Cpu, Gem } from "lucide-react";
 
 const PROVIDER_OPTIONS: { key: AiProvider; label: string; sub: string; icon: React.ElementType }[] = [
@@ -44,6 +45,7 @@ export default function GenerateForm({
   const [brief, setBrief] = useState("");
   const [imageMode, setImageMode] = useState<ImageMode>("none");
   const [colorTheme, setColorTheme] = useState<ColorTheme>("dark_tech");
+  const [gradientPreset, setGradientPreset] = useState<GradientPreset>("indigo");
   const [brandHandle, setBrandHandle] = useState("");
   const [provider, setProvider] = useState<AiProvider>("free");
 
@@ -72,6 +74,7 @@ export default function GenerateForm({
       // so at generate time it behaves like "none".
       generateImage: wantsAi,
       colorTheme: wantsAi ? colorTheme : undefined,
+      gradientPreset: wantsAi && isGradientTheme(colorTheme) ? gradientPreset : undefined,
       brandHandle: wantsAi && brandHandle.trim() ? brandHandle.trim() : undefined,
       provider,
     });
@@ -249,6 +252,13 @@ export default function GenerateForm({
                       </p>
                     )}
                   </div>
+
+                  {isGradientTheme(colorTheme) && (
+                    <div className="space-y-1.5">
+                      <p className="text-xs text-muted-foreground">Gradient color</p>
+                      <GradientPicker value={gradientPreset} onChange={setGradientPreset} />
+                    </div>
+                  )}
 
                   <div className="space-y-1">
                     <Label htmlFor="brand-handle" className="text-xs">
