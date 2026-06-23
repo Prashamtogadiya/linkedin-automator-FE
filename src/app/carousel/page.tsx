@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { DateTimePicker } from "@/components/ui/date-time-picker";
 import CarouselPreview from "@/components/generate/CarouselPreview";
 import LinkedInCarouselPreview from "@/components/generate/LinkedInCarouselPreview";
 import {
@@ -54,6 +55,7 @@ const SLIDE_STYLES: { key: SlideStyle; label: string; sub: string; icon: React.E
 const CAPTION_LENGTHS: { key: CaptionLength; label: string; sub: string }[] = [
   { key: "short", label: "Short", sub: "2-4 lines — pure hook" },
   { key: "detailed", label: "A bit more", sub: "One extra line of context" },
+  { key: "standard", label: "Standard", sub: "Near a normal post — a touch shorter" },
 ];
 
 const PROVIDERS: { key: AiProvider; label: string; sub: string; icon: React.ElementType }[] = [
@@ -93,7 +95,7 @@ export default function CarouselPage() {
   const [regenerating, setRegenerating] = React.useState(false);
   const [publishing, setPublishing] = React.useState(false);
   const [scheduling, setScheduling] = React.useState(false);
-  const [scheduleAt, setScheduleAt] = React.useState("");
+  const [scheduleAt, setScheduleAt] = React.useState<Date | null>(null);
   const [draft, setDraft] = React.useState<Post | null>(null);
   const [caption, setCaption] = React.useState("");
   const [slides, setSlides] = React.useState<Slide[]>([]);
@@ -182,7 +184,7 @@ export default function CarouselPage() {
       toast.error("Pick a date and time first");
       return;
     }
-    const when = new Date(scheduleAt);
+    const when = scheduleAt;
     if (Number.isNaN(when.getTime()) || when.getTime() <= Date.now()) {
       toast.error("Schedule time must be in the future");
       return;
@@ -204,7 +206,7 @@ export default function CarouselPage() {
     setDraft(null);
     setDone(false);
     setScheduledFor(null);
-    setScheduleAt("");
+    setScheduleAt(null);
     setSlides([]);
     setCaption("");
     setTopic("");
@@ -575,13 +577,13 @@ export default function CarouselPage() {
             <CardContent className="space-y-1.5 p-5">
               <Label htmlFor="c-schedule">Schedule (optional)</Label>
               <div className="flex flex-wrap items-center gap-2">
-                <Input
-                  id="c-schedule"
-                  type="datetime-local"
+                <DateTimePicker
                   value={scheduleAt}
-                  onChange={(e) => setScheduleAt(e.target.value)}
+                  onChange={setScheduleAt}
+                  minDate={new Date(Date.now() + 5 * 60 * 1000)}
                   disabled={publishing || regenerating || scheduling}
-                  className="w-auto"
+                  placeholder="Pick date & time"
+                  className="w-auto min-w-[15rem]"
                 />
                 <Button
                   variant="outline"

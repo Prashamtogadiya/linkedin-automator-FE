@@ -480,7 +480,7 @@ export async function transformText(
 // ---------------------------------------------------------------------------
 // Carousel (multi-slide document posts)
 // ---------------------------------------------------------------------------
-export type CaptionLength = "short" | "detailed";
+export type CaptionLength = "short" | "detailed" | "standard";
 
 export interface CarouselGenerateBody {
   topic: string;
