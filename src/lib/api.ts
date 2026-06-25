@@ -133,13 +133,15 @@ export const MESH_LAYOUTS: { key: MeshLayout; name: string; desc: string }[] = [
 export function meshLayoutCss(layout: MeshLayout | string, preset?: GradientPreset | string | null): string {
   const g = gradientPreset(preset);
   const [a, b, c] = g.stops;
+  const base = "#fbfaf6"; // matches AURORA.base in the backend renderer
   const blob = (col: string, at: string) => `radial-gradient(circle at ${at}, ${col} 0%, transparent 55%)`;
-  if (layout === "bloom") return `${blob(a, "0% 100%")}, ${blob(b, "20% 90%")}, #fff`;
-  if (layout === "band") return `${blob(a, "5% 0%")}, ${blob(b, "50% 0%")}, ${blob(c, "95% 0%")}, #fff`;
+  // bloom preview = the cover look (bottom-right bloom); content slides use a top band.
+  if (layout === "bloom") return `${blob(a, "82% 104%")}, ${blob(b, "104% 78%")}, ${blob(c, "58% 106%")}, ${base}`;
+  if (layout === "band") return `${blob(a, "5% 0%")}, ${blob(b, "50% 0%")}, ${blob(c, "95% 0%")}, ${base}`;
   if (layout === "mesh")
-    return `${blob(a, "0% 0%")}, ${blob(c, "100% 0%")}, ${blob(b, "100% 50%")}, ${blob(a, "90% 100%")}, ${blob(b, "0% 100%")}, #fff`;
+    return `${blob(a, "0% 0%")}, ${blob(c, "100% 0%")}, ${blob(b, "100% 50%")}, ${blob(a, "90% 100%")}, ${blob(b, "0% 100%")}, ${base}`;
   // corners
-  return `${blob(a, "4% 2%")}, ${blob(c, "100% 4%")}, ${blob(b, "98% 52%")}, ${blob(a, "90% 100%")}, ${blob(b, "4% 100%")}, #fff`;
+  return `${blob(a, "4% 2%")}, ${blob(c, "100% 4%")}, ${blob(b, "98% 52%")}, ${blob(a, "90% 100%")}, ${blob(b, "4% 100%")}, ${base}`;
 }
 
 /** Is this theme one of the user-colorable gradient themes? */
