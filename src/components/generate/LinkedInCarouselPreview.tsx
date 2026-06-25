@@ -5,11 +5,14 @@ import { ThumbsUp, MessageSquare, Repeat2, Send, Globe, ChevronLeft, ChevronRigh
 import {
   imageProxyUrl,
   isGradientTheme,
+  isMeshLayoutTheme,
   gradientAccentColor,
   gradientThemeBg,
+  meshLayoutCss,
   type Slide,
   type ColorTheme,
   type GradientPreset,
+  type MeshLayout,
 } from "@/lib/api";
 import { useAuth } from "@/hooks/useAuth";
 
@@ -53,6 +56,7 @@ export default function LinkedInCarouselPreview({
   slides,
   colorTheme = "dark_tech",
   gradientPreset = "indigo",
+  meshLayout = "corners",
   brandHandle,
   documentTitle,
   className,
@@ -61,6 +65,7 @@ export default function LinkedInCarouselPreview({
   slides: Slide[];
   colorTheme?: ColorTheme;
   gradientPreset?: GradientPreset;
+  meshLayout?: MeshLayout;
   brandHandle?: string | null;
   documentTitle?: string | null;
   className?: string;
@@ -75,7 +80,11 @@ export default function LinkedInCarouselPreview({
   const p = gradient
     ? { ...base, accent: gradientAccentColor(gradientPreset, colorTheme === "gradient_mesh") }
     : base;
-  const slideBg = gradient ? gradientThemeBg(colorTheme, gradientPreset) : base.bg;
+  const slideBg = isMeshLayoutTheme(colorTheme)
+    ? meshLayoutCss(meshLayout, gradientPreset)
+    : gradient
+      ? gradientThemeBg(colorTheme, gradientPreset)
+      : base.bg;
 
   const body = (caption ?? "").trim();
   const tooLong = body.length > TRUNCATE_AT;

@@ -4,11 +4,14 @@ import React from "react";
 import {
   imageProxyUrl,
   isGradientTheme,
+  isMeshLayoutTheme,
   gradientAccentColor,
   gradientThemeBg,
+  meshLayoutCss,
   type Slide,
   type ColorTheme,
   type GradientPreset,
+  type MeshLayout,
 } from "@/lib/api";
 
 // Mirrors the backend PDF palettes so the on-screen preview matches the export.
@@ -35,21 +38,28 @@ export default function CarouselPreview({
   slides,
   colorTheme = "dark_tech",
   gradientPreset = "indigo",
+  meshLayout = "corners",
   brandHandle,
 }: {
   slides: Slide[];
   colorTheme?: ColorTheme;
   gradientPreset?: GradientPreset;
+  meshLayout?: MeshLayout;
   brandHandle?: string | null;
 }) {
   const base = PALETTES[colorTheme] || PALETTES.dark_tech;
   // Gradient themes derive their accent from the chosen preset; the card uses a
-  // CSS gradient background so the preview matches the rendered slides.
+  // CSS gradient background so the preview matches the rendered slides. The mesh
+  // (aurora) theme additionally honours the chosen blob placement.
   const gradient = isGradientTheme(colorTheme);
   const p = gradient
     ? { ...base, accent: gradientAccentColor(gradientPreset, colorTheme === "gradient_mesh") }
     : base;
-  const cardBg = gradient ? gradientThemeBg(colorTheme, gradientPreset) : base.bg;
+  const cardBg = isMeshLayoutTheme(colorTheme)
+    ? meshLayoutCss(meshLayout, gradientPreset)
+    : gradient
+      ? gradientThemeBg(colorTheme, gradientPreset)
+      : base.bg;
 
   if (slides.length === 0) {
     return <p className="text-sm text-muted-foreground">No slides yet.</p>;

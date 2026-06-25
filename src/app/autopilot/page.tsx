@@ -17,16 +17,19 @@ import {
   getApiErrorMessage,
   COLOR_THEME_OPTIONS,
   isGradientTheme,
+  isMeshLayoutTheme,
   type AutopilotConfig,
   type AutopilotMode,
   type AiProvider,
   type ColorTheme,
   type GradientPreset,
+  type MeshLayout,
   type PostFormat,
   type SlideStyle,
   type CaptionLength,
 } from "@/lib/api";
 import { GradientPicker } from "@/components/generate/GradientPicker";
+import { MeshLayoutPicker } from "@/components/generate/MeshLayoutPicker";
 import { cn } from "@/lib/utils";
 import {
   Bot,
@@ -386,6 +389,16 @@ export default function AutopilotPage() {
                     <GradientPicker
                       value={(cfg.gradientPreset ?? "indigo") as GradientPreset}
                       onChange={(g) => patch({ gradientPreset: g })}
+                    />
+                  </div>
+                )}
+                {isMeshLayoutTheme(cfg.colorTheme) && (
+                  <div className="space-y-1.5 pt-1">
+                    <Label className="text-xs text-muted-foreground">Gradient position</Label>
+                    <MeshLayoutPicker
+                      value={(cfg.meshLayout ?? "corners") as MeshLayout}
+                      preset={(cfg.gradientPreset ?? "indigo") as GradientPreset}
+                      onChange={(l) => patch({ meshLayout: l })}
                     />
                   </div>
                 )}

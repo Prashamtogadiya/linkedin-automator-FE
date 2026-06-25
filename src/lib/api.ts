@@ -119,9 +119,37 @@ export const GRADIENT_PRESETS: {
 const gradientPreset = (preset?: GradientPreset | string | null) =>
   GRADIENT_PRESETS.find((p) => p.key === preset) ?? GRADIENT_PRESETS[0];
 
+/** Blob placement options for the gradient_aurora (Mesh Gradient) theme. */
+export type MeshLayout = "corners" | "bloom" | "band" | "mesh";
+
+export const MESH_LAYOUTS: { key: MeshLayout; name: string; desc: string }[] = [
+  { key: "corners", name: "Corners", desc: "Soft blobs at the corners, white center" },
+  { key: "bloom",   name: "Bloom",   desc: "Single bloom from the bottom-left corner" },
+  { key: "band",    name: "Top Band", desc: "Color band along the top edge" },
+  { key: "mesh",    name: "Full Mesh", desc: "Pastel mesh blended across the whole page" },
+];
+
+/** CSS preview for a mesh layout swatch (approximates the renderer placement). */
+export function meshLayoutCss(layout: MeshLayout | string, preset?: GradientPreset | string | null): string {
+  const g = gradientPreset(preset);
+  const [a, b, c] = g.stops;
+  const blob = (col: string, at: string) => `radial-gradient(circle at ${at}, ${col} 0%, transparent 55%)`;
+  if (layout === "bloom") return `${blob(a, "0% 100%")}, ${blob(b, "20% 90%")}, #fff`;
+  if (layout === "band") return `${blob(a, "5% 0%")}, ${blob(b, "50% 0%")}, ${blob(c, "95% 0%")}, #fff`;
+  if (layout === "mesh")
+    return `${blob(a, "0% 0%")}, ${blob(c, "100% 0%")}, ${blob(b, "100% 50%")}, ${blob(a, "90% 100%")}, ${blob(b, "0% 100%")}, #fff`;
+  // corners
+  return `${blob(a, "4% 2%")}, ${blob(c, "100% 4%")}, ${blob(b, "98% 52%")}, ${blob(a, "90% 100%")}, ${blob(b, "4% 100%")}, #fff`;
+}
+
 /** Is this theme one of the user-colorable gradient themes? */
 export function isGradientTheme(t?: ColorTheme | string | null): boolean {
   return t === "gradient_mesh" || t === "gradient_geo" || t === "gradient_aurora";
+}
+
+/** Does this theme expose the mesh-layout placement options? */
+export function isMeshLayoutTheme(t?: ColorTheme | string | null): boolean {
+  return t === "gradient_aurora";
 }
 
 /** CSS gradient string for a preset (used in swatches). */
@@ -230,6 +258,7 @@ export interface RawPost {
   includeImage?: boolean;
   colorTheme?: ColorTheme;
   gradientPreset?: GradientPreset;
+  meshLayout?: MeshLayout;
   brandHandle?: string | null;
   aiCostUsd?: number;
   createdAt: string;
@@ -258,6 +287,7 @@ export interface Post {
   includeImage: boolean;
   colorTheme: ColorTheme;
   gradientPreset: GradientPreset;
+  meshLayout: MeshLayout;
   brandHandle: string | null;
   aiCostUsd: number;
   createdAt: string;
@@ -324,6 +354,7 @@ export function normalisePost(raw: RawPost): Post {
     includeImage: raw.includeImage ?? false,
     colorTheme: raw.colorTheme ?? "dark_tech",
     gradientPreset: raw.gradientPreset ?? "indigo",
+    meshLayout: raw.meshLayout ?? "corners",
     brandHandle: raw.brandHandle ?? null,
     aiCostUsd: raw.aiCostUsd ?? 0,
     createdAt: raw.createdAt,
@@ -402,6 +433,7 @@ export interface GenerateBody {
   generateImage?: boolean;
   colorTheme?: ColorTheme;
   gradientPreset?: GradientPreset;
+  meshLayout?: MeshLayout;
   brandHandle?: string;
   provider?: AiProvider;
 }
@@ -590,6 +622,7 @@ export interface CarouselGenerateBody {
   captionLength?: CaptionLength;
   colorTheme?: ColorTheme;
   gradientPreset?: GradientPreset;
+  meshLayout?: MeshLayout;
   brandHandle?: string;
   brandHandleType?: "account" | "topic";
   provider?: AiProvider;
@@ -643,6 +676,7 @@ export interface AutopilotConfig {
   generateImage: boolean;
   colorTheme: ColorTheme;
   gradientPreset: GradientPreset;
+  meshLayout: MeshLayout;
   brandHandle: string | null;
   postFormat: PostFormat;
   slideStyle: SlideStyle;

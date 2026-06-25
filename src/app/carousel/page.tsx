@@ -22,15 +22,18 @@ import {
   getApiErrorMessage,
   COLOR_THEME_OPTIONS,
   isGradientTheme,
+  isMeshLayoutTheme,
   type Post,
   type Slide,
   type ColorTheme,
   type GradientPreset,
+  type MeshLayout,
   type SlideStyle,
   type CaptionLength,
   type AiProvider,
 } from "@/lib/api";
 import { GradientPicker } from "@/components/generate/GradientPicker";
+import { MeshLayoutPicker } from "@/components/generate/MeshLayoutPicker";
 import { cn } from "@/lib/utils";
 import {
   GalleryHorizontalEnd,
@@ -75,6 +78,7 @@ export default function CarouselPage() {
   const [provider, setProvider] = React.useState<AiProvider>("free");
   const [colorTheme, setColorTheme] = React.useState<ColorTheme>("dark_tech");
   const [gradientPreset, setGradientPreset] = React.useState<GradientPreset>("indigo");
+  const [meshLayout, setMeshLayout] = React.useState<MeshLayout>("corners");
   const [brandHandle, setBrandHandle] = React.useState("");
   // What the corner badge + "Follow …" CTA on the last slide shows:
   // "account" → the @handle the user typed; "topic" → "@<topic>".
@@ -121,6 +125,7 @@ export default function CarouselPage() {
         captionLength,
         colorTheme,
         ...(isGradientTheme(colorTheme) ? { gradientPreset } : {}),
+        ...(isMeshLayoutTheme(colorTheme) ? { meshLayout } : {}),
         ...(effectiveHandle ? { brandHandle: effectiveHandle, brandHandleType: handleMode } : {}),
         provider,
       });
@@ -150,6 +155,7 @@ export default function CarouselPage() {
         captionLength,
         colorTheme,
         ...(isGradientTheme(colorTheme) ? { gradientPreset } : {}),
+        ...(isMeshLayoutTheme(colorTheme) ? { meshLayout } : {}),
         ...(effectiveHandle ? { brandHandle: effectiveHandle, brandHandleType: handleMode } : {}),
         provider,
       });
@@ -456,6 +462,12 @@ export default function CarouselPage() {
                   <GradientPicker value={gradientPreset} onChange={setGradientPreset} />
                 </div>
               )}
+              {isMeshLayoutTheme(colorTheme) && (
+                <div className="space-y-1.5 pt-1">
+                  <p className="text-xs text-muted-foreground">Gradient position</p>
+                  <MeshLayoutPicker value={meshLayout} preset={gradientPreset} onChange={setMeshLayout} />
+                </div>
+              )}
             </div>
 
             <Button onClick={handleGenerate} disabled={!canGenerate} className="w-full">
@@ -479,7 +491,7 @@ export default function CarouselPage() {
           <Card>
             <CardContent className="space-y-2 p-5">
               <Label>Slides preview</Label>
-              <CarouselPreview slides={slides} colorTheme={colorTheme} gradientPreset={gradientPreset} brandHandle={effectiveHandle || draft.brandHandle} />
+              <CarouselPreview slides={slides} colorTheme={colorTheme} gradientPreset={gradientPreset} meshLayout={meshLayout} brandHandle={effectiveHandle || draft.brandHandle} />
             </CardContent>
           </Card>
 
@@ -492,6 +504,7 @@ export default function CarouselPage() {
                 slides={slides}
                 colorTheme={colorTheme}
                 gradientPreset={gradientPreset}
+                meshLayout={meshLayout}
                 brandHandle={effectiveHandle || draft.brandHandle}
                 documentTitle={draft.topic}
               />
@@ -586,6 +599,12 @@ export default function CarouselPage() {
                 <div className="space-y-1.5 pt-2">
                   <p className="text-xs text-muted-foreground">Gradient color</p>
                   <GradientPicker value={gradientPreset} onChange={setGradientPreset} />
+                </div>
+              )}
+              {isMeshLayoutTheme(colorTheme) && (
+                <div className="space-y-1.5 pt-2">
+                  <p className="text-xs text-muted-foreground">Gradient position</p>
+                  <MeshLayoutPicker value={meshLayout} preset={gradientPreset} onChange={setMeshLayout} />
                 </div>
               )}
             </CardContent>
