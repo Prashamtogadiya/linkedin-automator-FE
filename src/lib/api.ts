@@ -136,7 +136,7 @@ export function gradientAccentColor(preset: GradientPreset | string | null | und
   return dark ? g.onDark : g.onLight;
 }
 
-/** CSS background for a gradient-theme preview card (mesh = dark glow, geo = soft light wash, aurora = soft pastel wash). */
+/** CSS background for a gradient-theme preview card (gradient_mesh = dark glow / "Glow Gradient", geo = soft light wash, gradient_aurora = true pastel mesh / "Mesh Gradient"). */
 export function gradientThemeBg(theme: ColorTheme | string, preset?: GradientPreset | string | null): string {
   const g = gradientPreset(preset);
   if (theme === "gradient_mesh") {
@@ -149,12 +149,16 @@ export function gradientThemeBg(theme: ColorTheme | string, preset?: GradientPre
     );
   }
   if (theme === "gradient_aurora") {
-    // Soft pastel wash hugging the top corners (colors mixing) + a smaller
-    // bottom-right wash, fading to clean white — matches the slide renderer.
+    // TRUE mesh gradient: full-canvas multi-point pastel blend (corners + edges +
+    // center), kept light enough for dark text — matches the slide/infographic
+    // renderers' mesh.
     return (
-      `radial-gradient(70% 55% at 88% 4%, ${g.stops[0]}3d, transparent 72%),` +
-      `radial-gradient(64% 50% at 8% 6%, ${g.stops[1]}30, transparent 72%),` +
-      `radial-gradient(60% 50% at 96% 98%, ${g.stops[2]}33, transparent 72%),` +
+      `radial-gradient(62% 58% at 4% 2%, ${g.stops[0]}80, transparent 70%),` +
+      `radial-gradient(62% 58% at 100% 4%, ${g.stops[2]}80, transparent 70%),` +
+      `radial-gradient(58% 56% at 98% 52%, ${g.stops[1]}73, transparent 70%),` +
+      `radial-gradient(62% 58% at 90% 100%, ${g.stops[0]}73, transparent 72%),` +
+      `radial-gradient(62% 58% at 4% 100%, ${g.stops[1]}73, transparent 72%),` +
+      `radial-gradient(58% 56% at 50% 46%, ${g.stops[2]}5e, transparent 70%),` +
       `#ffffff`
     );
   }
@@ -173,9 +177,9 @@ export const COLOR_THEME_OPTIONS: { key: ColorTheme; name: string; bg: string; a
   { key: "sunset_coral",   name: "Sunset Coral",   bg: "#fff5f0", accent: "#f97316", note: "Warm coral gradient · light" },
   { key: "mono_slate",     name: "Mono Slate",     bg: "#fafafa", accent: "#6366f1", note: "Swiss minimal · grayscale" },
   { key: "grid_light",     name: "Faded Grid",     bg: "#ffffff", accent: "#1a1a1a", note: "B&W tech grid · light" },
-  { key: "gradient_mesh",  name: "Mesh Gradient",  bg: "#0b0b14", accent: "#a855f7", note: "Dark glowing gradient · pick color" },
+  { key: "gradient_mesh",  name: "Glow Gradient",  bg: "#0b0b14", accent: "#a855f7", note: "Dark glowing gradient · pick color" },
   { key: "gradient_geo",   name: "Geo Shapes",     bg: "#ffffff", accent: "#a855f7", note: "Light gradient + shapes · pick color" },
-  { key: "gradient_aurora",name: "Aurora Gradient",bg: "#ffffff", accent: "#a855f7", note: "Soft pastel wash · pick color" },
+  { key: "gradient_aurora",name: "Mesh Gradient",  bg: "#ffffff", accent: "#a855f7", note: "Smooth multi-color mesh · pick color" },
   { key: "sketch_notes",   name: "Sketch Notes",   bg: "#fdfcf7", accent: "#2563eb", note: "Hand-drawn doodle · crisp text" },
   { key: "cartoon_doodle", name: "Cartoon Doodle", bg: "#ffffff", accent: "#16a34a", note: "Illustrated cartoon · AI-drawn, may garble text" },
 ];
