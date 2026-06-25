@@ -26,6 +26,7 @@ const PALETTES: Record<string, { bg: string; fg: string; accent: string; muted: 
   grid_light: { bg: "#ffffff", fg: "#111827", accent: "#1a1a1a", muted: "#6b7280" },
   gradient_mesh: { bg: "#0b0b14", fg: "#f5f3ff", accent: "#c4b5fd", muted: "#9a92b5" },
   gradient_geo: { bg: "#ffffff", fg: "#1a1330", accent: "#6d28d9", muted: "#7c7391" },
+  gradient_aurora: { bg: "#ffffff", fg: "#1a1330", accent: "#6d28d9", muted: "#7c7391" },
   sketch_notes: { bg: "#fdfcf7", fg: "#1f2937", accent: "#2563eb", muted: "#6b7280" },
   cartoon_doodle: { bg: "#ffffff", fg: "#111827", accent: "#16a34a", muted: "#6b7280" },
 };

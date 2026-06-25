@@ -85,6 +85,7 @@ export type ColorTheme =
   | "grid_light"
   | "gradient_mesh"
   | "gradient_geo"
+  | "gradient_aurora"
   | "sketch_notes"
   | "cartoon_doodle";
 
@@ -120,7 +121,7 @@ const gradientPreset = (preset?: GradientPreset | string | null) =>
 
 /** Is this theme one of the user-colorable gradient themes? */
 export function isGradientTheme(t?: ColorTheme | string | null): boolean {
-  return t === "gradient_mesh" || t === "gradient_geo";
+  return t === "gradient_mesh" || t === "gradient_geo" || t === "gradient_aurora";
 }
 
 /** CSS gradient string for a preset (used in swatches). */
@@ -135,7 +136,7 @@ export function gradientAccentColor(preset: GradientPreset | string | null | und
   return dark ? g.onDark : g.onLight;
 }
 
-/** CSS background for a gradient-theme preview card (mesh = dark glow, geo = soft light wash). */
+/** CSS background for a gradient-theme preview card (mesh = dark glow, geo = soft light wash, aurora = soft pastel wash). */
 export function gradientThemeBg(theme: ColorTheme | string, preset?: GradientPreset | string | null): string {
   const g = gradientPreset(preset);
   if (theme === "gradient_mesh") {
@@ -145,6 +146,16 @@ export function gradientThemeBg(theme: ColorTheme | string, preset?: GradientPre
       `radial-gradient(44% 42% at 88% 96%, ${g.stops[2]}b3, transparent 70%),` +
       `radial-gradient(38% 38% at 6% 94%, ${g.stops[1]}99, transparent 70%),` +
       `#08080f`
+    );
+  }
+  if (theme === "gradient_aurora") {
+    // Soft pastel wash hugging the top corners (colors mixing) + a smaller
+    // bottom-right wash, fading to clean white — matches the slide renderer.
+    return (
+      `radial-gradient(70% 55% at 88% 4%, ${g.stops[0]}3d, transparent 72%),` +
+      `radial-gradient(64% 50% at 8% 6%, ${g.stops[1]}30, transparent 72%),` +
+      `radial-gradient(60% 50% at 96% 98%, ${g.stops[2]}33, transparent 72%),` +
+      `#ffffff`
     );
   }
   return `radial-gradient(80% 60% at 90% 6%, ${g.stops[0]}29, ${g.stops[1]}1f 45%, transparent 75%), #ffffff`;
@@ -164,6 +175,7 @@ export const COLOR_THEME_OPTIONS: { key: ColorTheme; name: string; bg: string; a
   { key: "grid_light",     name: "Faded Grid",     bg: "#ffffff", accent: "#1a1a1a", note: "B&W tech grid · light" },
   { key: "gradient_mesh",  name: "Mesh Gradient",  bg: "#0b0b14", accent: "#a855f7", note: "Dark glowing gradient · pick color" },
   { key: "gradient_geo",   name: "Geo Shapes",     bg: "#ffffff", accent: "#a855f7", note: "Light gradient + shapes · pick color" },
+  { key: "gradient_aurora",name: "Aurora Gradient",bg: "#ffffff", accent: "#a855f7", note: "Soft pastel wash · pick color" },
   { key: "sketch_notes",   name: "Sketch Notes",   bg: "#fdfcf7", accent: "#2563eb", note: "Hand-drawn doodle · crisp text" },
   { key: "cartoon_doodle", name: "Cartoon Doodle", bg: "#ffffff", accent: "#16a34a", note: "Illustrated cartoon · AI-drawn, may garble text" },
 ];

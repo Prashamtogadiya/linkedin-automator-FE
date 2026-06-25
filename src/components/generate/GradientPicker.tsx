@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * Swatch picker for the gradient color presets — shown only when a gradient theme
- * (gradient_mesh / gradient_geo) is selected. Each swatch previews the actual
+ * (gradient_mesh / gradient_geo / gradient_aurora) is selected. Each swatch previews the actual
  * gradient used by the renderer.
  */
 export function GradientPicker({
