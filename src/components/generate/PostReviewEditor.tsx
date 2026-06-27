@@ -88,6 +88,7 @@ export default function PostReviewEditor({ draft, onDone, onDiscard }: PostRevie
   const [imageVariantList, setImageVariantList] = useState<ImageVariant[]>([]);
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
   const [variantBusy, setVariantBusy] = useState(false);
+  const [variantProgress, setVariantProgress] = useState<{ pct: number; label: string | null } | null>(null);
   const [showVariantPicker, setShowVariantPicker] = useState(false);
   // Themes to compare (distinct looks). Empty/1 → same-theme ×count mode.
   const [variantThemes, setVariantThemes] = useState<ColorTheme[]>([]);
@@ -140,16 +141,21 @@ export default function PostReviewEditor({ draft, onDone, onDiscard }: PostRevie
               colorTheme: variantThemes[0] ?? selectedTheme,
               ...(isGradientTheme(variantThemes[0] ?? selectedTheme) ? { gradientPreset } : {}),
             };
-      const list = await generateImageVariants(draft.id, {
-        ...opts,
-        brandHandle: brandHandle.trim() || null,
-        provider: getAiProvider(),
-      });
+      const list = await generateImageVariants(
+        draft.id,
+        {
+          ...opts,
+          brandHandle: brandHandle.trim() || null,
+          provider: getAiProvider(),
+        },
+        (p) => setVariantProgress({ pct: p.progress, label: p.label })
+      );
       setImageVariantList(list);
     } catch (e) {
       setError(getApiErrorMessage(e));
     } finally {
       setVariantBusy(false);
+      setVariantProgress(null);
     }
   };
 
@@ -401,7 +407,7 @@ export default function PostReviewEditor({ draft, onDone, onDiscard }: PostRevie
                 title="Generate several covers to compare"
               >
                 {variantBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Copy className="h-3.5 w-3.5" />}
-                Variants
+                {variantBusy && variantProgress ? `${variantProgress.pct}%` : "Variants"}
               </Button>
               <Button
                 variant="outline"

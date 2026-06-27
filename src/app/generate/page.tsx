@@ -18,6 +18,7 @@ type Done = { action: "published" | "scheduled" } | null;
 export default function GeneratePage() {
   const [topic, setTopic] = useState("");
   const [generating, setGenerating] = useState(false);
+  const [progressLabel, setProgressLabel] = useState<string | null>(null);
   // A/B variants (F7): one or more candidate drafts; activeIdx is the one shown.
   const [drafts, setDrafts] = useState<Post[]>([]);
   const [activeIdx, setActiveIdx] = useState(0);
@@ -37,10 +38,15 @@ export default function GeneratePage() {
     setError(null);
     setDone(null);
     setGenerating(true);
+    setProgressLabel("Queued");
     try {
       const n = Math.max(1, Math.min(3, variants));
       // Fire N independent pipelines; each draft is its own DRAFT post.
-      const results = await Promise.allSettled(Array.from({ length: n }, () => generateDraft(body)));
+      const results = await Promise.allSettled(
+        Array.from({ length: n }, () =>
+          generateDraft(body, (p) => setProgressLabel(p.label ? `${p.label}… ${p.progress}%` : `${p.progress}%`))
+        )
+      );
       const ok = results
         .filter((r): r is PromiseFulfilledResult<Post> => r.status === "fulfilled")
         .map((r) => r.value);
@@ -61,6 +67,7 @@ export default function GeneratePage() {
       toast.error("Generation failed", { description: msg });
     } finally {
       setGenerating(false);
+      setProgressLabel(null);
     }
   };
 
@@ -168,6 +175,7 @@ export default function GeneratePage() {
             topic={topic}
             setTopic={setTopic}
             generating={generating}
+            progressLabel={progressLabel}
             onGenerate={handleGenerate}
           />
         </div>

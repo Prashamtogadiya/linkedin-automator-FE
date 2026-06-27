@@ -472,9 +472,56 @@ export interface GenerateBody {
   provider?: AiProvider;
 }
 
-export async function generateDraft(body: GenerateBody): Promise<Post> {
-  const res = await api.post<ApiEnvelope<RawPost>>("/agent/generate", body);
-  return normalisePost(res.data.data);
+// ---------------------------------------------------------------------------
+// F6 — background jobs: enqueue → poll. Heavy generation no longer holds the
+// request open; we get a jobId and poll until it finishes.
+// ---------------------------------------------------------------------------
+export type JobState = "queued" | "active" | "completed" | "failed";
+
+export interface JobStatus<T> {
+  jobId: string;
+  status: JobState;
+  progress: number;
+  progressLabel: string | null;
+  result: T | null;
+  error: string | null;
+}
+
+export interface JobProgress {
+  progress: number;
+  label: string | null;
+  status: JobState;
+}
+
+/** Polls a job until it completes or fails. Returns the job's result. */
+async function awaitJob<T>(
+  jobId: string,
+  onProgress?: (p: JobProgress) => void,
+  { intervalMs = 1200, timeoutMs = 6 * 60 * 1000 } = {}
+): Promise<T> {
+  const deadline = Date.now() + timeoutMs;
+  // eslint-disable-next-line no-constant-condition
+  while (true) {
+    const res = await api.get<ApiEnvelope<JobStatus<T>>>(`/agent/jobs/${jobId}`);
+    const job = res.data.data;
+    onProgress?.({ progress: job.progress, label: job.progressLabel, status: job.status });
+    if (job.status === "completed") return job.result as T;
+    if (job.status === "failed") throw new Error(job.error || "Generation failed.");
+    if (Date.now() > deadline) throw new Error("Generation timed out. Please try again.");
+    await new Promise((r) => setTimeout(r, intervalMs));
+  }
+}
+
+/** Enqueues a generation job and returns its id. */
+async function enqueueJob(url: string, body: unknown): Promise<string> {
+  const res = await api.post<ApiEnvelope<{ jobId: string }>>(url, body);
+  return res.data.data.jobId;
+}
+
+export async function generateDraft(body: GenerateBody, onProgress?: (p: JobProgress) => void): Promise<Post> {
+  const jobId = await enqueueJob("/agent/generate", body);
+  const raw = await awaitJob<RawPost>(jobId, onProgress);
+  return normalisePost(raw);
 }
 
 /** Creates a DRAFT post from hand-written content (Prompt Studio) — no AI pipeline. */
@@ -562,20 +609,19 @@ export async function generateImageVariants(
     gradientPreset?: GradientPreset;
     brandHandle?: string | null;
     provider?: AiProvider;
-  }
+  },
+  onProgress?: (p: JobProgress) => void
 ): Promise<ImageVariant[]> {
-  const res = await api.post<ApiEnvelope<{ variants: ImageVariant[] }>>(
-    `/agent/${postId}/image-variants`,
-    {
-      ...(opts.themes ? { themes: opts.themes } : {}),
-      ...(opts.count ? { count: opts.count } : {}),
-      ...(opts.colorTheme ? { colorTheme: opts.colorTheme } : {}),
-      ...(opts.gradientPreset ? { gradientPreset: opts.gradientPreset } : {}),
-      ...(opts.brandHandle !== undefined ? { brandHandle: opts.brandHandle } : {}),
-      ...(opts.provider ? { provider: opts.provider } : {}),
-    }
-  );
-  return res.data.data.variants;
+  const jobId = await enqueueJob(`/agent/${postId}/image-variants`, {
+    ...(opts.themes ? { themes: opts.themes } : {}),
+    ...(opts.count ? { count: opts.count } : {}),
+    ...(opts.colorTheme ? { colorTheme: opts.colorTheme } : {}),
+    ...(opts.gradientPreset ? { gradientPreset: opts.gradientPreset } : {}),
+    ...(opts.brandHandle !== undefined ? { brandHandle: opts.brandHandle } : {}),
+    ...(opts.provider ? { provider: opts.provider } : {}),
+  });
+  const result = await awaitJob<{ variants: ImageVariant[] }>(jobId, onProgress);
+  return result.variants;
 }
 
 /** F7: commit one previously-generated image variant as the post's cover. */
@@ -721,9 +767,10 @@ export interface CarouselGenerateBody {
   provider?: AiProvider;
 }
 
-export async function generateCarousel(body: CarouselGenerateBody): Promise<Post> {
-  const res = await api.post<ApiEnvelope<RawPost>>("/agent/carousel/generate", body);
-  return normalisePost(res.data.data);
+export async function generateCarousel(body: CarouselGenerateBody, onProgress?: (p: JobProgress) => void): Promise<Post> {
+  const jobId = await enqueueJob("/agent/carousel/generate", body);
+  const raw = await awaitJob<RawPost>(jobId, onProgress);
+  return normalisePost(raw);
 }
 
 export async function publishCarousel(

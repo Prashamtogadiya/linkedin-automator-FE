@@ -31,6 +31,7 @@ interface GenerateFormProps {
   topic: string;
   setTopic: (v: string) => void;
   generating: boolean;
+  progressLabel?: string | null;
   onGenerate: (body: GenerateBody, variants: number) => void;
 }
 
@@ -41,6 +42,7 @@ export default function GenerateForm({
   topic,
   setTopic,
   generating,
+  progressLabel,
   onGenerate,
 }: GenerateFormProps) {
   const [mode, setMode] = useState<GenerateMode>("quick");
@@ -320,7 +322,11 @@ export default function GenerateForm({
               {generating ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  {variants > 1 ? `Generating ${variants} variants…` : "Researching & writing…"}
+                  {progressLabel
+                    ? `${variants > 1 ? `${variants}× · ` : ""}${progressLabel}`
+                    : variants > 1
+                    ? `Generating ${variants} variants…`
+                    : "Researching & writing…"}
                 </>
               ) : (
                 <>

@@ -104,6 +104,8 @@ export default function CarouselPage() {
 
   const [generating, setGenerating] = React.useState(false);
   const [regenerating, setRegenerating] = React.useState(false);
+  // F6 job progress (0-100) + stage label, shown while generating/regenerating.
+  const [progress, setProgress] = React.useState<{ pct: number; label: string | null } | null>(null);
   const [publishing, setPublishing] = React.useState(false);
   const [scheduling, setScheduling] = React.useState(false);
   const [downloading, setDownloading] = React.useState(false);
@@ -151,9 +153,14 @@ export default function CarouselPage() {
   const handleGenerate = async () => {
     if (!canGenerate) return;
     setGenerating(true);
+    setProgress({ pct: 0, label: "Queued" });
     try {
       const n = Math.max(1, Math.min(3, variants));
-      const results = await Promise.allSettled(Array.from({ length: n }, () => generateCarousel(carouselBody())));
+      const results = await Promise.allSettled(
+        Array.from({ length: n }, () =>
+          generateCarousel(carouselBody(), (p) => setProgress({ pct: p.progress, label: p.label }))
+        )
+      );
       const ok = results
         .filter((r): r is PromiseFulfilledResult<Post> => r.status === "fulfilled")
         .map((r) => r.value);
@@ -172,6 +179,7 @@ export default function CarouselPage() {
       toast.error("Carousel generation failed", { description: getApiErrorMessage(e) });
     } finally {
       setGenerating(false);
+      setProgress(null);
     }
   };
 
@@ -182,8 +190,9 @@ export default function CarouselPage() {
     if (!draft || regenerating) return;
     setRegenerating(true);
     const oldId = draft.id;
+    setProgress({ pct: 0, label: "Queued" });
     try {
-      const post = await generateCarousel(carouselBody());
+      const post = await generateCarousel(carouselBody(), (p) => setProgress({ pct: p.progress, label: p.label }));
       // Replace just the active variant; keep the others intact.
       setDrafts((ds) => ds.map((d, i) => (i === activeIdx ? post : d)));
       setCaption(post.content);
@@ -194,6 +203,7 @@ export default function CarouselPage() {
       toast.error("Regenerate failed", { description: getApiErrorMessage(e) });
     } finally {
       setRegenerating(false);
+      setProgress(null);
     }
   };
 
@@ -552,7 +562,7 @@ export default function CarouselPage() {
               {generating ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  Researching &amp; building slides…
+                  {progress ? `${progress.label ?? "Working"}… ${progress.pct}%` : "Researching & building slides…"}
                 </>
               ) : (
                 <>
