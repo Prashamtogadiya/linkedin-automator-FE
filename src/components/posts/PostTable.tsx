@@ -1,7 +1,16 @@
 "use client";
 
 import React, { useState } from "react";
-import { imageProxyUrl, linkedinPostUrl, type Post } from "@/lib/api";
+import {
+  imageProxyUrl,
+  linkedinPostUrl,
+  metricsReasonMessage,
+  downloadDriveImage,
+  downloadCarouselPdf,
+  getApiErrorMessage,
+  type Post,
+} from "@/lib/api";
+import { toast } from "sonner";
 import LinkedInPreview from "@/components/generate/LinkedInPreview";
 import CarouselPreview from "@/components/generate/CarouselPreview";
 import { Badge } from "@/components/ui/badge";
@@ -26,6 +35,10 @@ import {
   ExternalLink,
   Eye,
   GalleryHorizontalEnd,
+  ThumbsUp,
+  MessageCircle,
+  Info,
+  Download,
 } from "lucide-react";
 
 interface PostTableProps {
@@ -85,6 +98,23 @@ export default function PostTable({
   const [editId, setEditId] = useState<string | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [previewId, setPreviewId] = useState<string | null>(null);
+  const [downloadId, setDownloadId] = useState<string | null>(null);
+
+  const handleDownload = async (post: Post) => {
+    setDownloadId(post.id);
+    try {
+      if (post.postFormat === "carousel") {
+        await downloadCarouselPdf(post.id, post.content, post.slides, post.topic || "carousel");
+      } else if (post.imageGoogleDriveId) {
+        await downloadDriveImage(post.imageGoogleDriveId, post.topic || "cover");
+      }
+      toast.success("Download started");
+    } catch (e) {
+      toast.error("Download failed", { description: getApiErrorMessage(e) });
+    } finally {
+      setDownloadId(null);
+    }
+  };
 
   const rescheduleTarget = posts.find((p) => p.id === rescheduleId) ?? null;
   const scheduleTarget = posts.find((p) => p.id === scheduleId) ?? null;
@@ -271,6 +301,32 @@ export default function PostTable({
                   <span>Created {fmt(post.createdAt)}</span>
                 </div>
 
+                {/* F1 — engagement metrics (counts only; impressions live on LinkedIn). */}
+                {post.status === "PUBLISHED" && (
+                  <div className="rounded-lg border bg-muted/30 p-2.5">
+                    {post.metrics?.available ? (
+                      <div className="flex flex-wrap items-center gap-4 text-xs">
+                        <span className="flex items-center gap-1.5 font-medium text-foreground">
+                          <ThumbsUp className="h-3.5 w-3.5 text-primary" />
+                          {post.metrics.likes} likes
+                        </span>
+                        <span className="flex items-center gap-1.5 font-medium text-foreground">
+                          <MessageCircle className="h-3.5 w-3.5 text-primary" />
+                          {post.metrics.comments} comments
+                        </span>
+                        <span className="text-muted-foreground">
+                          Impressions only on LinkedIn (API doesn&apos;t expose them).
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="flex items-start gap-2 text-xs text-muted-foreground">
+                        <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                        <span>{metricsReasonMessage(post.metrics?.reason)}</span>
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {/* View published post on LinkedIn (native likes/comments/impressions live there) */}
                 {post.status === "PUBLISHED" && post.linkedinPostId && (
                   <Button asChild variant="outline" size="sm" className="w-fit">
@@ -287,6 +343,31 @@ export default function PostTable({
 
                 {/* Actions */}
                 <div className="flex flex-wrap gap-2 pt-1">
+                  {/* Download — carousel PDF or cover image (any view). */}
+                  {(post.postFormat === "carousel" || post.imageGoogleDriveId) && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={downloadId === post.id}
+                      onClick={() => handleDownload(post)}
+                    >
+                      {downloadId === post.id ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Download className="h-3.5 w-3.5" />
+                      )}
+                      {post.postFormat === "carousel" ? "Download PDF" : "Download image"}
+                    </Button>
+                  )}
+
+                  {/* Edit a scheduled post from the queue (not published). */}
+                  {variant === "queue" && post.status === "SCHEDULED" && onEdit && (
+                    <Button variant="outline" size="sm" disabled={busy} onClick={() => setEditId(post.id)}>
+                      <Pencil className="h-3.5 w-3.5" />
+                      Edit
+                    </Button>
+                  )}
+
                   {variant === "queue" && (
                     <>
                       {onPublishNow && (

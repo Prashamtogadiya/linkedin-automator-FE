@@ -9,8 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { History, Sparkles } from "lucide-react";
-import { getApiErrorMessage, type PostStatus } from "@/lib/api";
+import { History, Sparkles, RefreshCw, Loader2 } from "lucide-react";
+import { getApiErrorMessage, syncAnalytics, metricsReasonMessage, type PostStatus } from "@/lib/api";
 
 const FILTERS: { label: string; value: PostStatus | "ALL" }[] = [
   { label: "All", value: "ALL" },
@@ -21,8 +21,30 @@ const FILTERS: { label: string; value: PostStatus | "ALL" }[] = [
 ];
 
 export default function HistoryPage() {
-  const { posts, loading, publishNow, scheduleDraft, deleteDraft, editDraft } = usePosts("all");
+  const { posts, loading, refresh, publishNow, scheduleDraft, deleteDraft, editDraft } = usePosts("all");
   const [filter, setFilter] = useState<PostStatus | "ALL">("ALL");
+  const [syncing, setSyncing] = useState(false);
+
+  const handleSyncAnalytics = async () => {
+    setSyncing(true);
+    try {
+      const r = await syncAnalytics();
+      if (r.available) {
+        toast.success("Analytics synced", { description: `Updated ${r.synced} published post(s).` });
+        await refresh();
+      } else if (r.synced === 0) {
+        toast.info("Nothing to sync", { description: "No published posts in the last 30 days." });
+      } else {
+        // Graceful no-cred path — tell the user exactly why + how to fix.
+        toast.warning("Analytics unavailable", { description: metricsReasonMessage(r.reason) });
+        await refresh();
+      }
+    } catch (e) {
+      toast.error("Sync failed", { description: getApiErrorMessage(e) });
+    } finally {
+      setSyncing(false);
+    }
+  };
 
   const filtered = useMemo(
     () => (filter === "ALL" ? posts : posts.filter((p) => p.status === filter)),
@@ -85,12 +107,18 @@ export default function HistoryPage() {
         description="Every post you've generated."
         icon={<History className="h-5 w-5" />}
         actions={
-          <Button asChild variant="outline">
-            <Link href="/generate">
-              <Sparkles className="h-4 w-4" />
-              Generate
-            </Link>
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" onClick={handleSyncAnalytics} disabled={syncing}>
+              {syncing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+              Sync analytics
+            </Button>
+            <Button asChild variant="outline">
+              <Link href="/generate">
+                <Sparkles className="h-4 w-4" />
+                Generate
+              </Link>
+            </Button>
+          </div>
         }
       />
 

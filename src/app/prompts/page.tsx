@@ -89,6 +89,8 @@ const THEME_IMAGE: Record<ColorTheme, string> = {
     "Hand-drawn sketchnote cover illustrating {topic} on warm off-white paper (#fdfcf7). Marker-style doodles, thin ink outlines, four-point stars and small curved arrows, marker colors blue/green/red/amber/violet. Simple doodle icons (database, gear, cloud, lightbulb) tied to the topic. Friendly developer whiteboard aesthetic, clean and uncluttered.",
   cartoon_doodle:
     "Hand-drawn cartoon doodle sketchnote on a clean white whiteboard illustrating {topic}. 1-3 cute cartoon software developers or a friendly mascot doing something relevant, expressive round-eyed faces, thick black ink outlines, flat vibrant marker colors (blue, green, red, amber, violet), doodle arrows, stars and sparkles, simple icons (laptop, database, cloud, gear). Single balanced focal scene, generous white background.",
+  dev_poster:
+    "Developer cheat-sheet poster cover illustrating {topic} on a clean white background (#ffffff). A bold navy header band, crisp color-coded sections in indigo (#4f46e5), emerald (#059669) and amber (#f59e0b), flat outline icons and thin connector lines, structured grid layout, technical reference aesthetic, generous white space. Abstract and conceptual — not literal.",
 };
 
 // Per-theme SVG STYLE INSTRUCTIONS. Mirrors COLOR_THEMES[].styleInstructions in

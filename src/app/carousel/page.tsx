@@ -16,6 +16,7 @@ import {
   generateCarousel,
   publishCarousel,
   scheduleCarousel,
+  downloadCarouselPdf,
   deletePost,
   getAiProvider,
   setAiProvider,
@@ -51,6 +52,8 @@ import {
   Cpu,
   Gem,
   CalendarClock,
+  Download,
+  Copy,
 } from "lucide-react";
 
 const SLIDE_STYLES: { key: SlideStyle; label: string; sub: string; icon: React.ElementType }[] = [
@@ -103,8 +106,13 @@ export default function CarouselPage() {
   const [regenerating, setRegenerating] = React.useState(false);
   const [publishing, setPublishing] = React.useState(false);
   const [scheduling, setScheduling] = React.useState(false);
+  const [downloading, setDownloading] = React.useState(false);
   const [scheduleAt, setScheduleAt] = React.useState<Date | null>(null);
-  const [draft, setDraft] = React.useState<Post | null>(null);
+  // A/B variants (F7): one or more candidate decks; activeIdx is the shown one.
+  const [variants, setVariants] = React.useState(1);
+  const [drafts, setDrafts] = React.useState<Post[]>([]);
+  const [activeIdx, setActiveIdx] = React.useState(0);
+  const draft = drafts[activeIdx] ?? null;
   const [caption, setCaption] = React.useState("");
   const [slides, setSlides] = React.useState<Slide[]>([]);
   const [done, setDone] = React.useState(false);
@@ -113,25 +121,53 @@ export default function CarouselPage() {
 
   const canGenerate = topic.trim().length >= 3 && !generating;
 
+  const carouselBody = () => ({
+    topic: topic.trim(),
+    ...(brief.trim() ? { brief: brief.trim() } : {}),
+    slideCount,
+    slideStyle,
+    captionLength,
+    colorTheme,
+    ...(isGradientTheme(colorTheme) ? { gradientPreset } : {}),
+    ...(isMeshLayoutTheme(colorTheme) ? { meshLayout } : {}),
+    ...(effectiveHandle ? { brandHandle: effectiveHandle, brandHandleType: handleMode } : {}),
+    provider,
+  });
+
+  // Load a variant into the editable caption/slides state.
+  const selectVariant = (i: number) => {
+    const d = drafts[i];
+    if (!d) return;
+    setActiveIdx(i);
+    setCaption(d.content);
+    setSlides(d.slides);
+  };
+
+  // Best-effort delete of unselected variant decks.
+  const discardOthers = (keepId: string) => {
+    for (const d of drafts) if (d.id !== keepId) deletePost(d.id).catch(() => {});
+  };
+
   const handleGenerate = async () => {
     if (!canGenerate) return;
     setGenerating(true);
     try {
-      const post = await generateCarousel({
-        topic: topic.trim(),
-        ...(brief.trim() ? { brief: brief.trim() } : {}),
-        slideCount,
-        slideStyle,
-        captionLength,
-        colorTheme,
-        ...(isGradientTheme(colorTheme) ? { gradientPreset } : {}),
-        ...(isMeshLayoutTheme(colorTheme) ? { meshLayout } : {}),
-        ...(effectiveHandle ? { brandHandle: effectiveHandle, brandHandleType: handleMode } : {}),
-        provider,
-      });
-      setDraft(post);
-      setCaption(post.content);
-      setSlides(post.slides);
+      const n = Math.max(1, Math.min(3, variants));
+      const results = await Promise.allSettled(Array.from({ length: n }, () => generateCarousel(carouselBody())));
+      const ok = results
+        .filter((r): r is PromiseFulfilledResult<Post> => r.status === "fulfilled")
+        .map((r) => r.value);
+      if (ok.length === 0) {
+        const first = results.find((r) => r.status === "rejected") as PromiseRejectedResult | undefined;
+        throw first?.reason ?? new Error("Carousel generation failed.");
+      }
+      setDrafts(ok);
+      setActiveIdx(0);
+      setCaption(ok[0].content);
+      setSlides(ok[0].slides);
+      if (ok.length < n) {
+        toast.warning(`${ok.length} of ${n} variants generated`, { description: "Some variants failed and were skipped." });
+      }
     } catch (e) {
       toast.error("Carousel generation failed", { description: getApiErrorMessage(e) });
     } finally {
@@ -147,19 +183,9 @@ export default function CarouselPage() {
     setRegenerating(true);
     const oldId = draft.id;
     try {
-      const post = await generateCarousel({
-        topic: topic.trim(),
-        ...(brief.trim() ? { brief: brief.trim() } : {}),
-        slideCount,
-        slideStyle,
-        captionLength,
-        colorTheme,
-        ...(isGradientTheme(colorTheme) ? { gradientPreset } : {}),
-        ...(isMeshLayoutTheme(colorTheme) ? { meshLayout } : {}),
-        ...(effectiveHandle ? { brandHandle: effectiveHandle, brandHandleType: handleMode } : {}),
-        provider,
-      });
-      setDraft(post);
+      const post = await generateCarousel(carouselBody());
+      // Replace just the active variant; keep the others intact.
+      setDrafts((ds) => ds.map((d, i) => (i === activeIdx ? post : d)));
       setCaption(post.content);
       setSlides(post.slides);
       deletePost(oldId).catch(() => {});
@@ -181,6 +207,7 @@ export default function CarouselPage() {
     setPublishing(true);
     try {
       await publishCarousel(draft.id, caption, slides);
+      discardOthers(draft.id);
       setDone(true);
       toast.success("Carousel published to LinkedIn");
     } catch (e) {
@@ -204,6 +231,7 @@ export default function CarouselPage() {
     setScheduling(true);
     try {
       await scheduleCarousel(draft.id, when.toISOString(), caption, slides);
+      discardOthers(draft.id);
       setScheduledFor(when);
       setDone(true);
       toast.success("Carousel scheduled");
@@ -214,8 +242,22 @@ export default function CarouselPage() {
     }
   };
 
+  const handleDownloadPdf = async () => {
+    if (!draft || downloading) return;
+    setDownloading(true);
+    try {
+      await downloadCarouselPdf(draft.id, caption, slides, draft.topic || "carousel");
+      toast.success("PDF downloaded");
+    } catch (e) {
+      toast.error("Download failed", { description: getApiErrorMessage(e) });
+    } finally {
+      setDownloading(false);
+    }
+  };
+
   const reset = () => {
-    setDraft(null);
+    setDrafts([]);
+    setActiveIdx(0);
     setDone(false);
     setScheduledFor(null);
     setScheduleAt(null);
@@ -223,6 +265,12 @@ export default function CarouselPage() {
     setCaption("");
     setTopic("");
     setBrief("");
+  };
+
+  // Discard the whole draft set (delete server-side) and start over.
+  const discardAll = () => {
+    discardOthers("");
+    reset();
   };
 
   return (
@@ -433,6 +481,36 @@ export default function CarouselPage() {
             </div>
 
             <div className="space-y-1.5">
+              <Label className="flex items-center gap-1.5">
+                <Copy className="h-3.5 w-3.5" />
+                Variants
+              </Label>
+              <div className="grid grid-cols-3 gap-2 sm:max-w-md">
+                {[1, 2, 3].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => setVariants(n)}
+                    disabled={generating}
+                    className={cn(
+                      "rounded-md border px-3 py-2 text-xs font-medium transition-colors disabled:opacity-50",
+                      variants === n
+                        ? "border-primary bg-primary/10 text-primary"
+                        : "border-border text-muted-foreground hover:bg-accent hover:text-foreground"
+                    )}
+                  >
+                    {n === 1 ? "Single deck" : `${n} variants`}
+                  </button>
+                ))}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {variants > 1
+                  ? `Builds ${variants} distinct decks to compare — ${variants}× the generation cost${provider === "claude" ? " (credit)" : ""}.`
+                  : "Build a single deck."}
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
               <Label>Slide theme</Label>
               <div className="flex flex-wrap gap-2">
                 {COLOR_THEME_OPTIONS.map((t) => (
@@ -487,6 +565,33 @@ export default function CarouselPage() {
         </Card>
       ) : (
         <div className="space-y-6">
+          {/* Variant switcher (F7) — only when more than one deck was generated. */}
+          {drafts.length > 1 && (
+            <Card>
+              <CardContent className="flex flex-wrap items-center gap-2 p-3">
+                <span className="text-xs font-medium text-muted-foreground">
+                  Compare decks — pick one to publish:
+                </span>
+                {drafts.map((d, i) => (
+                  <button
+                    key={d.id}
+                    type="button"
+                    onClick={() => selectVariant(i)}
+                    disabled={publishing || regenerating || scheduling}
+                    className={cn(
+                      "rounded-md border px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-50",
+                      i === activeIdx
+                        ? "border-primary bg-primary/10 text-primary"
+                        : "border-border text-muted-foreground hover:bg-accent hover:text-foreground"
+                    )}
+                  >
+                    Variant {String.fromCharCode(65 + i)}
+                  </button>
+                ))}
+              </CardContent>
+            </Card>
+          )}
+
           {/* Slide strip (design preview) */}
           <Card>
             <CardContent className="space-y-2 p-5">
@@ -645,7 +750,11 @@ export default function CarouselPage() {
               {regenerating ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
               Regenerate
             </Button>
-            <Button variant="ghost" onClick={reset} disabled={publishing || regenerating || scheduling} className="ml-auto text-muted-foreground">
+            <Button variant="outline" onClick={handleDownloadPdf} disabled={publishing || regenerating || scheduling || downloading || slides.length === 0}>
+              {downloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+              Download PDF
+            </Button>
+            <Button variant="ghost" onClick={discardAll} disabled={publishing || regenerating || scheduling} className="ml-auto text-muted-foreground">
               <RotateCcw className="h-3.5 w-3.5" />
               Discard
             </Button>

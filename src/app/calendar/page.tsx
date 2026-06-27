@@ -2,13 +2,14 @@
 
 import React from "react";
 import Link from "next/link";
+import { toast } from "sonner";
 import { usePosts } from "@/hooks/usePosts";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import RescheduleDialog from "@/components/posts/RescheduleDialog";
-import { linkedinPostUrl, type Post } from "@/lib/api";
+import { linkedinPostUrl, fetchBestTimes, type BestTimes, type Post } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import {
   CalendarDays,
@@ -17,6 +18,7 @@ import {
   Sparkles,
   ExternalLink,
   Clock,
+  TrendingUp,
 } from "lucide-react";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -28,7 +30,9 @@ function ymd(d: Date): string {
 /** Date a post belongs to on the calendar. */
 function postDate(p: Post): Date | null {
   if (p.status === "SCHEDULED" && p.scheduledAt) return new Date(p.scheduledAt);
-  if (p.status === "PUBLISHED") return new Date(p.updatedAt || p.createdAt);
+  // Use publishedAt (stable), NOT updatedAt — the analytics sync bumps updatedAt,
+  // which would otherwise drag every published post onto today's date.
+  if (p.status === "PUBLISHED") return new Date(p.publishedAt || p.createdAt);
   return null; // drafts/failed aren't placed on the calendar
 }
 
@@ -47,8 +51,42 @@ export default function CalendarPage() {
   });
   const [selected, setSelected] = React.useState<string | null>(null);
   const [rescheduleId, setRescheduleId] = React.useState<string | null>(null);
+  // Drag-to-reschedule state: which post is being dragged + which day is hovered.
+  const [draggingId, setDraggingId] = React.useState<string | null>(null);
+  const [dragOverKey, setDragOverKey] = React.useState<string | null>(null);
+  const [bestTimes, setBestTimes] = React.useState<BestTimes | null>(null);
+
+  React.useEffect(() => {
+    fetchBestTimes().then(setBestTimes).catch(() => {});
+  }, []);
 
   const rescheduleTarget = posts.find((p) => p.id === rescheduleId) ?? null;
+
+  // Drop a scheduled post onto a day: keep its original time-of-day, move the date.
+  const handleDropOnDay = async (day: Date) => {
+    const id = draggingId;
+    setDraggingId(null);
+    setDragOverKey(null);
+    if (!id) return;
+    const post = posts.find((p) => p.id === id);
+    if (!post || post.status !== "SCHEDULED" || !post.scheduledAt) return;
+
+    const orig = new Date(post.scheduledAt);
+    const next = new Date(day.getFullYear(), day.getMonth(), day.getDate(), orig.getHours(), orig.getMinutes());
+    if (ymd(next) === ymd(orig)) return; // dropped on the same day — no-op
+    if (next.getTime() <= Date.now()) {
+      toast.error("Can't schedule in the past", { description: "Pick a future day." });
+      return;
+    }
+    try {
+      await reschedule(id, next.toISOString());
+      toast.success("Rescheduled", {
+        description: next.toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }),
+      });
+    } catch {
+      toast.error("Reschedule failed");
+    }
+  };
 
   // Bucket posts by day key.
   const byDay = React.useMemo(() => {
@@ -91,7 +129,7 @@ export default function CalendarPage() {
     <div className="space-y-6">
       <PageHeader
         title="Content calendar"
-        description="See your scheduled and published posts across the month."
+        description="See your scheduled and published posts across the month. Drag a scheduled post to another day to reschedule it."
         icon={<CalendarDays className="h-5 w-5" />}
         actions={
           <Button asChild>
@@ -102,6 +140,23 @@ export default function CalendarPage() {
           </Button>
         }
       />
+
+      {bestTimes && (
+        <Card>
+          <CardContent className="flex flex-wrap items-center gap-2 p-3 sm:p-4">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10">
+              <TrendingUp className="h-4 w-4 text-primary" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-foreground">Best time to post</p>
+              <p className="text-xs text-muted-foreground">
+                {bestTimes.suggestion}
+                {bestTimes.source === "heuristic" && " Personalises once your posts gather engagement."}
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardContent className="p-4 sm:p-5">
@@ -147,14 +202,27 @@ export default function CalendarPage() {
                 if (!d) return <div key={i} className="min-h-[84px] rounded-md bg-muted/20" />;
                 const key = ymd(d);
                 const dayPosts = byDay.get(key) ?? [];
+                const isDropTarget = dragOverKey === key && draggingId !== null;
                 return (
                   <button
                     key={i}
                     onClick={() => setSelected(key)}
+                    onDragOver={(e) => {
+                      // Allow dropping only while a post is being dragged.
+                      if (!draggingId) return;
+                      e.preventDefault();
+                      if (dragOverKey !== key) setDragOverKey(key);
+                    }}
+                    onDragLeave={() => setDragOverKey((k) => (k === key ? null : k))}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      void handleDropOnDay(d);
+                    }}
                     className={cn(
                       "min-h-[84px] rounded-md border p-1.5 text-left transition-colors hover:border-primary/40 hover:bg-accent/50",
                       isToday(d) ? "border-primary/60 bg-primary/5" : "border-border",
-                      selected === key && "ring-2 ring-ring"
+                      selected === key && "ring-2 ring-ring",
+                      isDropTarget && "border-primary bg-primary/10 ring-2 ring-primary"
                     )}
                   >
                     <span
@@ -166,15 +234,33 @@ export default function CalendarPage() {
                       {d.getDate()}
                     </span>
                     <div className="mt-1 space-y-1">
-                      {dayPosts.slice(0, 3).map((p) => (
-                        <div
-                          key={p.id}
-                          className="flex items-center gap-1 truncate rounded bg-muted/60 px-1 py-0.5 text-[10px] text-foreground"
-                        >
-                          <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", STATUS_DOT[p.status])} />
-                          <span className="truncate">{p.topic}</span>
-                        </div>
-                      ))}
+                      {dayPosts.slice(0, 3).map((p) => {
+                        const draggable = p.status === "SCHEDULED";
+                        return (
+                          <div
+                            key={p.id}
+                            draggable={draggable}
+                            onDragStart={(e) => {
+                              if (!draggable) return;
+                              setDraggingId(p.id);
+                              e.dataTransfer.effectAllowed = "move";
+                            }}
+                            onDragEnd={() => {
+                              setDraggingId(null);
+                              setDragOverKey(null);
+                            }}
+                            title={draggable ? "Drag to another day to reschedule" : undefined}
+                            className={cn(
+                              "flex items-center gap-1 truncate rounded bg-muted/60 px-1 py-0.5 text-[10px] text-foreground",
+                              draggable && "cursor-grab active:cursor-grabbing hover:bg-muted",
+                              draggingId === p.id && "opacity-50"
+                            )}
+                          >
+                            <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", STATUS_DOT[p.status])} />
+                            <span className="truncate">{p.topic}</span>
+                          </div>
+                        );
+                      })}
                       {dayPosts.length > 3 && (
                         <span className="text-[10px] text-muted-foreground">+{dayPosts.length - 3} more</span>
                       )}

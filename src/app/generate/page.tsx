@@ -9,7 +9,8 @@ import PostReviewEditor from "@/components/generate/PostReviewEditor";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { generateDraft, getApiErrorMessage, type GenerateBody, type Post } from "@/lib/api";
+import { generateDraft, deletePost, getApiErrorMessage, type GenerateBody, type Post } from "@/lib/api";
+import { cn } from "@/lib/utils";
 import { Sparkles, CheckCircle2, AlertTriangle, Plus, ArrowRight } from "lucide-react";
 
 type Done = { action: "published" | "scheduled" } | null;
@@ -17,17 +18,43 @@ type Done = { action: "published" | "scheduled" } | null;
 export default function GeneratePage() {
   const [topic, setTopic] = useState("");
   const [generating, setGenerating] = useState(false);
-  const [draft, setDraft] = useState<Post | null>(null);
+  // A/B variants (F7): one or more candidate drafts; activeIdx is the one shown.
+  const [drafts, setDrafts] = useState<Post[]>([]);
+  const [activeIdx, setActiveIdx] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<Done>(null);
 
-  const handleGenerate = async (body: GenerateBody) => {
+  const draft = drafts[activeIdx] ?? null;
+
+  // Best-effort delete of the variants the user didn't keep (DRAFT cleanup).
+  const discardOthers = (keepId: string) => {
+    for (const d of drafts) {
+      if (d.id !== keepId) deletePost(d.id).catch(() => {});
+    }
+  };
+
+  const handleGenerate = async (body: GenerateBody, variants: number) => {
     setError(null);
     setDone(null);
     setGenerating(true);
     try {
-      const post = await generateDraft(body);
-      setDraft(post);
+      const n = Math.max(1, Math.min(3, variants));
+      // Fire N independent pipelines; each draft is its own DRAFT post.
+      const results = await Promise.allSettled(Array.from({ length: n }, () => generateDraft(body)));
+      const ok = results
+        .filter((r): r is PromiseFulfilledResult<Post> => r.status === "fulfilled")
+        .map((r) => r.value);
+      if (ok.length === 0) {
+        const first = results.find((r) => r.status === "rejected") as PromiseRejectedResult | undefined;
+        throw first?.reason ?? new Error("Generation failed.");
+      }
+      setDrafts(ok);
+      setActiveIdx(0);
+      if (ok.length < n) {
+        toast.warning(`${ok.length} of ${n} variants generated`, {
+          description: "Some variants failed and were skipped.",
+        });
+      }
     } catch (e) {
       const msg = getApiErrorMessage(e, "Generation failed.");
       setError(msg);
@@ -38,7 +65,8 @@ export default function GeneratePage() {
   };
 
   const reset = () => {
-    setDraft(null);
+    setDrafts([]);
+    setActiveIdx(0);
     setDone(null);
     setError(null);
     setTopic("");
@@ -83,14 +111,47 @@ export default function GeneratePage() {
           </CardContent>
         </Card>
       ) : draft ? (
-        <PostReviewEditor
-          draft={draft}
-          onDone={(action) => {
-            setDraft(null);
-            setDone({ action });
-          }}
-          onDiscard={reset}
-        />
+        <div className="space-y-4">
+          {drafts.length > 1 && (
+            <Card>
+              <CardContent className="flex flex-wrap items-center gap-2 p-3">
+                <span className="text-xs font-medium text-muted-foreground">
+                  Compare variants — pick one to publish:
+                </span>
+                {drafts.map((d, i) => (
+                  <button
+                    key={d.id}
+                    type="button"
+                    onClick={() => setActiveIdx(i)}
+                    aria-pressed={i === activeIdx}
+                    className={cn(
+                      "rounded-md border px-3 py-1.5 text-xs font-medium transition-colors",
+                      i === activeIdx
+                        ? "border-primary bg-primary/10 text-primary"
+                        : "border-border bg-background text-muted-foreground hover:bg-accent hover:text-foreground"
+                    )}
+                  >
+                    Variant {String.fromCharCode(65 + i)}
+                  </button>
+                ))}
+              </CardContent>
+            </Card>
+          )}
+          <PostReviewEditor
+            key={draft.id}
+            draft={draft}
+            onDone={(action) => {
+              discardOthers(draft.id);
+              setDrafts([]);
+              setActiveIdx(0);
+              setDone({ action });
+            }}
+            onDiscard={() => {
+              discardOthers("");
+              reset();
+            }}
+          />
+        </div>
       ) : (
         <div className="space-y-6">
           <TrendingTopics onPick={setTopic} />

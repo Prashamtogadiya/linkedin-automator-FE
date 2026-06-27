@@ -245,6 +245,16 @@ export interface Slide {
   imageUrl?: string | null;
 }
 
+export interface PostMetrics {
+  likes: number;
+  comments: number;
+  shares: number;
+  available: boolean;
+  /** 'ok' | 'no_scope' | 'unsupported' | 'error' — why metrics are/aren't present. */
+  reason: string | null;
+  lastSyncedAt: string | null;
+}
+
 export interface RawPost {
   _id: string;
   topic: string;
@@ -259,6 +269,7 @@ export interface RawPost {
   hashtags?: string[];
   status: PostStatus;
   scheduledAt?: string;
+  publishedAt?: string | null;
   linkedinPostId?: string;
   errorMessage?: string;
   imageGoogleDriveId?: string | null;
@@ -269,6 +280,7 @@ export interface RawPost {
   gradientPreset?: GradientPreset;
   meshLayout?: MeshLayout;
   brandHandle?: string | null;
+  metrics?: PostMetrics;
   aiCostUsd?: number;
   createdAt: string;
   updatedAt: string;
@@ -288,6 +300,7 @@ export interface Post {
   hashtags: string[];
   status: PostStatus;
   scheduledAt: string | null;
+  publishedAt: string | null;
   linkedinPostId: string | null;
   errorMessage?: string;
   imageGoogleDriveId: string | null;
@@ -298,6 +311,7 @@ export interface Post {
   gradientPreset: GradientPreset;
   meshLayout: MeshLayout;
   brandHandle: string | null;
+  metrics: PostMetrics | null;
   aiCostUsd: number;
   createdAt: string;
   updatedAt: string;
@@ -355,6 +369,7 @@ export function normalisePost(raw: RawPost): Post {
     hashtags: raw.hashtags ?? [],
     status: raw.status,
     scheduledAt: raw.scheduledAt ?? null,
+    publishedAt: raw.publishedAt ?? null,
     linkedinPostId: raw.linkedinPostId ?? null,
     errorMessage: raw.errorMessage,
     imageGoogleDriveId: raw.imageGoogleDriveId ?? null,
@@ -365,6 +380,16 @@ export function normalisePost(raw: RawPost): Post {
     gradientPreset: raw.gradientPreset ?? "indigo",
     meshLayout: raw.meshLayout ?? "corners",
     brandHandle: raw.brandHandle ?? null,
+    metrics: raw.metrics
+      ? {
+          likes: raw.metrics.likes ?? 0,
+          comments: raw.metrics.comments ?? 0,
+          shares: raw.metrics.shares ?? 0,
+          available: raw.metrics.available ?? false,
+          reason: raw.metrics.reason ?? null,
+          lastSyncedAt: raw.metrics.lastSyncedAt ?? null,
+        }
+      : null,
     aiCostUsd: raw.aiCostUsd ?? 0,
     createdAt: raw.createdAt,
     updatedAt: raw.updatedAt,
@@ -508,6 +533,65 @@ export async function regenerateImage(
     }
   );
   return res.data.data;
+}
+
+export interface ImageVariant {
+  imageGoogleDriveId: string;
+  imageGoogleDriveUrl: string;
+  imagePrompt: string;
+  colorTheme?: ColorTheme;
+  gradientPreset?: GradientPreset;
+}
+
+export interface VariantTheme {
+  colorTheme: ColorTheme;
+  gradientPreset?: GradientPreset;
+}
+
+/**
+ * F7: generate candidate cover images without committing any to the post.
+ * Pass `themes` (one image per theme — genuinely distinct looks) OR `count`
+ * (N images of a single theme). `themes` wins when both are given.
+ */
+export async function generateImageVariants(
+  postId: string,
+  opts: {
+    themes?: VariantTheme[];
+    count?: number;
+    colorTheme?: ColorTheme;
+    gradientPreset?: GradientPreset;
+    brandHandle?: string | null;
+    provider?: AiProvider;
+  }
+): Promise<ImageVariant[]> {
+  const res = await api.post<ApiEnvelope<{ variants: ImageVariant[] }>>(
+    `/agent/${postId}/image-variants`,
+    {
+      ...(opts.themes ? { themes: opts.themes } : {}),
+      ...(opts.count ? { count: opts.count } : {}),
+      ...(opts.colorTheme ? { colorTheme: opts.colorTheme } : {}),
+      ...(opts.gradientPreset ? { gradientPreset: opts.gradientPreset } : {}),
+      ...(opts.brandHandle !== undefined ? { brandHandle: opts.brandHandle } : {}),
+      ...(opts.provider ? { provider: opts.provider } : {}),
+    }
+  );
+  return res.data.data.variants;
+}
+
+/** F7: commit one previously-generated image variant as the post's cover. */
+export async function setPostImage(
+  postId: string,
+  fileId: string,
+  viewUrl?: string,
+  colorTheme?: ColorTheme,
+  gradientPreset?: GradientPreset
+): Promise<void> {
+  await api.post(`/agent/${postId}/set-image`, {
+    fileId,
+    ...(viewUrl ? { viewUrl } : {}),
+    ...(colorTheme ? { colorTheme } : {}),
+    ...(gradientPreset ? { gradientPreset } : {}),
+  });
 }
 
 /**
@@ -654,6 +738,62 @@ export async function publishCarousel(
   return normalisePost(res.data.data);
 }
 
+/** Triggers a browser "Save As" for a blob without leaving the page. */
+function saveBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  // Revoke on the next tick so the download has a chance to start.
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+const MIME_EXT: Record<string, string> = {
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/jpg": "jpg",
+  "image/gif": "gif",
+  "image/webp": "webp",
+  "image/svg+xml": "svg",
+};
+
+/**
+ * Downloads a Drive-hosted image (cover or slide) through the backend proxy and
+ * saves it locally with the correct extension inferred from its real MIME type.
+ */
+export async function downloadDriveImage(fileId: string, baseName = "image"): Promise<void> {
+  const res = await api.get(imageProxyUrl(fileId), { responseType: "blob" });
+  const blob = res.data as Blob;
+  const ext = MIME_EXT[blob.type] || "png";
+  const safe = baseName.replace(/[^a-z0-9]+/gi, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "image";
+  saveBlob(blob, `${safe}.${ext}`);
+}
+
+/**
+ * Renders the carousel (with current edits) to a PDF on the server and saves it
+ * locally — same document that gets published to LinkedIn.
+ */
+export async function downloadCarouselPdf(
+  postId: string,
+  caption?: string,
+  slides?: Slide[],
+  baseName = "carousel"
+): Promise<void> {
+  const res = await api.post(
+    `/agent/${postId}/carousel-pdf`,
+    {
+      ...(caption !== undefined ? { caption } : {}),
+      ...(slides ? { slides } : {}),
+    },
+    { responseType: "blob" }
+  );
+  const safe = baseName.replace(/[^a-z0-9]+/gi, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "carousel";
+  saveBlob(res.data as Blob, `${safe}.pdf`);
+}
+
 export async function scheduleCarousel(
   postId: string,
   scheduledAt: string,
@@ -666,6 +806,52 @@ export async function scheduleCarousel(
     ...(slides ? { slides } : {}),
   });
   return normalisePost(res.data.data);
+}
+
+// ---------------------------------------------------------------------------
+// Analytics (F1) + best-time-to-post (F2)
+// ---------------------------------------------------------------------------
+export interface AnalyticsSyncResult {
+  synced: number;
+  available: boolean;
+  reason: string;
+}
+
+/** Human-readable explanation for a metrics `reason` code. */
+export function metricsReasonMessage(reason: string | null | undefined): string {
+  switch (reason) {
+    case "no_scope":
+      return "LinkedIn analytics access not granted. Reconnect your LinkedIn account, and ensure the app has the social-actions product approved (see CREDENTIALS.md).";
+    case "unsupported":
+      return "LinkedIn didn't return metrics for this post.";
+    case "error":
+      return "Couldn't reach LinkedIn for metrics — try syncing again later.";
+    default:
+      return "Engagement metrics are not available yet.";
+  }
+}
+
+/** Triggers a metrics refresh for the user's recent published posts. */
+export async function syncAnalytics(): Promise<AnalyticsSyncResult> {
+  const res = await api.post<ApiEnvelope<AnalyticsSyncResult>>("/agent/analytics/sync");
+  return res.data.data;
+}
+
+export interface BestTimeSlot {
+  day: number; // 0=Sun … 6=Sat
+  hour: number; // 0–23
+  score?: number;
+}
+
+export interface BestTimes {
+  source: "data" | "heuristic";
+  suggestion: string;
+  slots: BestTimeSlot[];
+}
+
+export async function fetchBestTimes(): Promise<BestTimes> {
+  const res = await api.get<ApiEnvelope<BestTimes>>("/agent/best-times");
+  return res.data.data;
 }
 
 // ---------------------------------------------------------------------------

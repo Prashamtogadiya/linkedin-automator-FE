@@ -89,7 +89,11 @@ export function DateTimePicker({
           {value ? format(value, "PPP 'at' p") : <span>{placeholder}</span>}
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-auto p-0" align="start">
+      <PopoverContent
+        className="w-auto max-h-[var(--radix-popover-content-available-height)] overflow-y-auto p-0"
+        align="start"
+        collisionPadding={12}
+      >
         <div className="sm:flex">
           <Calendar
             mode="single"

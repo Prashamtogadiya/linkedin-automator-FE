@@ -115,8 +115,24 @@ export default function AutopilotPage() {
     });
   };
 
+  // Wrap a queue action with success/error toasts (parity with History/Queue).
+  function withToast<A extends unknown[]>(fn: (...a: A) => Promise<void>, success: string) {
+    return async (...a: A) => {
+      try {
+        await fn(...a);
+        toast.success(success);
+      } catch (e) {
+        toast.error("Action failed", { description: getApiErrorMessage(e) });
+      }
+    };
+  }
+
   const save = async () => {
     if (!cfg) return;
+    if (cfg.enabled && cfg.daysOfWeek.length === 0) {
+      toast.error("Pick at least one day", { description: "Autopilot won't run with no days selected." });
+      return;
+    }
     setSaving(true);
     try {
       const saved = await saveAutopilot({
@@ -445,10 +461,13 @@ export default function AutopilotPage() {
             posts={pending}
             loading={postsLoading}
             variant="history"
-            onPublishNow={publishNow}
-            onSchedule={scheduleDraft}
-            onEdit={(id, u) => editDraft(id, u)}
-            onDelete={deleteDraft}
+            onPublishNow={withToast(publishNow, "Published to LinkedIn")}
+            onSchedule={withToast(scheduleDraft, "Post scheduled")}
+            onEdit={async (id, u) => {
+              await editDraft(id, u);
+              toast.success("Post updated");
+            }}
+            onDelete={withToast(deleteDraft, "Draft removed")}
             emptyHint="No drafts waiting. Turn on autopilot to start generating."
           />
         </CardContent>

@@ -23,6 +23,19 @@ export default function QueuePage() {
     }
   };
 
+  const handleEdit = async (
+    id: string,
+    updates: { topic: string; content: string; includeImage?: boolean }
+  ) => {
+    try {
+      await editDraft(id, updates);
+      toast.success("Post updated");
+    } catch (e) {
+      toast.error("Update failed", { description: getApiErrorMessage(e) });
+      throw e;
+    }
+  };
+
   function withToast<A extends unknown[]>(
     fn: (...args: A) => Promise<void>,
     success: string
@@ -62,6 +75,7 @@ export default function QueuePage() {
             onCancel={withToast(cancel, "Schedule cancelled")}
             onReschedule={withToast(reschedule, "Post rescheduled")}
             onPublishNow={withToast(publishNow, "Published to LinkedIn")}
+            onEdit={handleEdit}
             onToggleImage={handleToggleImage}
             emptyHint="No scheduled posts. Schedule one from the Generate page."
           />

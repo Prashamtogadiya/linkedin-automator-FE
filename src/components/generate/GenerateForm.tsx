@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import type { GenerateBody, GenerateMode, ColorTheme, AiProvider } from "@/lib/api";
 import { COLOR_THEME_OPTIONS, getAiProvider, setAiProvider, isGradientTheme, type GradientPreset } from "@/lib/api";
 import { GradientPicker } from "@/components/generate/GradientPicker";
-import { Zap, FileText, Loader2, Sparkles, Image as ImageIcon, Ban, Upload, Cpu, Gem } from "lucide-react";
+import { Zap, FileText, Loader2, Sparkles, Image as ImageIcon, Ban, Upload, Cpu, Gem, Copy } from "lucide-react";
 
 const PROVIDER_OPTIONS: { key: AiProvider; label: string; sub: string; icon: React.ElementType }[] = [
   { key: "free", label: "Free (Groq)", sub: "Llama 3.3 70B · no credit used", icon: Cpu },
@@ -31,8 +31,11 @@ interface GenerateFormProps {
   topic: string;
   setTopic: (v: string) => void;
   generating: boolean;
-  onGenerate: (body: GenerateBody) => void;
+  onGenerate: (body: GenerateBody, variants: number) => void;
 }
+
+// A/B variants (F7): generate N distinct drafts in one go, then pick the winner.
+const VARIANT_OPTIONS = [1, 2, 3];
 
 export default function GenerateForm({
   topic,
@@ -48,6 +51,7 @@ export default function GenerateForm({
   const [gradientPreset, setGradientPreset] = useState<GradientPreset>("indigo");
   const [brandHandle, setBrandHandle] = useState("");
   const [provider, setProvider] = useState<AiProvider>("free");
+  const [variants, setVariants] = useState(1);
 
   // Load persisted provider choice on mount (localStorage isn't available SSR).
   React.useEffect(() => setProvider(getAiProvider()), []);
@@ -77,7 +81,7 @@ export default function GenerateForm({
       gradientPreset: wantsAi && isGradientTheme(colorTheme) ? gradientPreset : undefined,
       brandHandle: wantsAi && brandHandle.trim() ? brandHandle.trim() : undefined,
       provider,
-    });
+    }, variants);
   };
 
   return (
@@ -280,16 +284,48 @@ export default function GenerateForm({
               )}
             </div>
 
+            {/* A/B variants — generate several drafts at once, pick the winner. */}
+            <div className="rounded-lg border bg-muted/30 p-3 space-y-2">
+              <Label className="flex items-center gap-1.5">
+                <Copy className="h-3.5 w-3.5" />
+                Variants
+              </Label>
+              <div className="grid grid-cols-3 gap-2">
+                {VARIANT_OPTIONS.map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => setVariants(n)}
+                    disabled={generating}
+                    aria-pressed={variants === n}
+                    className={cn(
+                      "rounded-md border px-3 py-2 text-xs font-medium transition-colors disabled:opacity-50",
+                      variants === n
+                        ? "border-primary bg-primary/10 text-primary"
+                        : "border-border bg-background text-muted-foreground hover:bg-accent hover:text-foreground"
+                    )}
+                  >
+                    {n === 1 ? "Single draft" : `${n} variants`}
+                  </button>
+                ))}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {variants > 1
+                  ? `Generates ${variants} distinct drafts to compare — uses ${variants}× the generation cost${provider === "claude" ? " (credit)" : ""}.`
+                  : "Generate a single draft."}
+              </p>
+            </div>
+
             <Button onClick={submit} disabled={!canSubmit} className="w-full">
               {generating ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  Researching &amp; writing…
+                  {variants > 1 ? `Generating ${variants} variants…` : "Researching & writing…"}
                 </>
               ) : (
                 <>
                   <Sparkles className="h-4 w-4" />
-                  Generate draft
+                  {variants > 1 ? `Generate ${variants} variants` : "Generate draft"}
                 </>
               )}
             </Button>
