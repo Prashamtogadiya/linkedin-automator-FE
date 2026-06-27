@@ -35,6 +35,7 @@ const PALETTES: Record<string, { bg: string; fg: string; accent: string; muted: 
   gradient_aurora: { bg: "#ffffff", fg: "#1a1330", accent: "#6d28d9", muted: "#7c7391" },
   sketch_notes: { bg: "#fdfcf7", fg: "#1f2937", accent: "#2563eb", muted: "#6b7280" },
   cartoon_doodle: { bg: "#ffffff", fg: "#111827", accent: "#16a34a", muted: "#6b7280" },
+  dev_poster: { bg: "#ffffff", fg: "#0f1734", accent: "#4f46e5", muted: "#64748b" },
 };
 
 const TRUNCATE_AT = 210;

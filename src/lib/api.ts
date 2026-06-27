@@ -87,7 +87,8 @@ export type ColorTheme =
   | "gradient_geo"
   | "gradient_aurora"
   | "sketch_notes"
-  | "cartoon_doodle";
+  | "cartoon_doodle"
+  | "dev_poster";
 
 // Selectable gradient color presets for the gradient_mesh / gradient_geo themes.
 // Mirrors linkb/src/constants/gradients.js.
@@ -132,16 +133,18 @@ export const MESH_LAYOUTS: { key: MeshLayout; name: string; desc: string }[] = [
 /** CSS preview for a mesh layout swatch (approximates the renderer placement). */
 export function meshLayoutCss(layout: MeshLayout | string, preset?: GradientPreset | string | null): string {
   const g = gradientPreset(preset);
-  const [a, b, c] = g.stops;
+  // Monochrome mesh: every blob uses the chosen primary color (matches the
+  // backend renderer, which points all blobs at G.stops[0]).
+  const a = g.stops[0];
   const base = "#fbfaf6"; // matches AURORA.base in the backend renderer
   const blob = (col: string, at: string) => `radial-gradient(circle at ${at}, ${col} 0%, transparent 55%)`;
   // bloom preview = the cover look (bottom-right bloom); content slides use a top band.
-  if (layout === "bloom") return `${blob(a, "82% 104%")}, ${blob(b, "104% 78%")}, ${blob(c, "58% 106%")}, ${base}`;
-  if (layout === "band") return `${blob(a, "5% 0%")}, ${blob(b, "50% 0%")}, ${blob(c, "95% 0%")}, ${base}`;
+  if (layout === "bloom") return `${blob(a, "82% 104%")}, ${blob(a, "104% 78%")}, ${blob(a, "58% 106%")}, ${base}`;
+  if (layout === "band") return `${blob(a, "5% 0%")}, ${blob(a, "50% 0%")}, ${blob(a, "95% 0%")}, ${base}`;
   if (layout === "mesh")
-    return `${blob(a, "0% 0%")}, ${blob(c, "100% 0%")}, ${blob(b, "100% 50%")}, ${blob(a, "90% 100%")}, ${blob(b, "0% 100%")}, ${base}`;
+    return `${blob(a, "0% 0%")}, ${blob(a, "100% 0%")}, ${blob(a, "100% 50%")}, ${blob(a, "90% 100%")}, ${blob(a, "0% 100%")}, ${base}`;
   // corners
-  return `${blob(a, "4% 2%")}, ${blob(c, "100% 4%")}, ${blob(b, "98% 52%")}, ${blob(a, "90% 100%")}, ${blob(b, "4% 100%")}, ${base}`;
+  return `${blob(a, "4% 2%")}, ${blob(a, "100% 4%")}, ${blob(a, "98% 52%")}, ${blob(a, "90% 100%")}, ${blob(a, "4% 100%")}, ${base}`;
 }
 
 /** Is this theme one of the user-colorable gradient themes? */
@@ -182,13 +185,16 @@ export function gradientThemeBg(theme: ColorTheme | string, preset?: GradientPre
     // TRUE mesh gradient: full-canvas multi-point pastel blend (corners + edges +
     // center), kept light enough for dark text — matches the slide/infographic
     // renderers' mesh.
+    // Monochrome mesh: all blobs use the chosen primary color (matches the
+    // slide renderer, which points every blob at G.stops[0]).
+    const a = g.stops[0];
     return (
-      `radial-gradient(62% 58% at 4% 2%, ${g.stops[0]}80, transparent 70%),` +
-      `radial-gradient(62% 58% at 100% 4%, ${g.stops[2]}80, transparent 70%),` +
-      `radial-gradient(58% 56% at 98% 52%, ${g.stops[1]}73, transparent 70%),` +
-      `radial-gradient(62% 58% at 90% 100%, ${g.stops[0]}73, transparent 72%),` +
-      `radial-gradient(62% 58% at 4% 100%, ${g.stops[1]}73, transparent 72%),` +
-      `radial-gradient(58% 56% at 50% 46%, ${g.stops[2]}5e, transparent 70%),` +
+      `radial-gradient(62% 58% at 4% 2%, ${a}80, transparent 70%),` +
+      `radial-gradient(62% 58% at 100% 4%, ${a}80, transparent 70%),` +
+      `radial-gradient(58% 56% at 98% 52%, ${a}73, transparent 70%),` +
+      `radial-gradient(62% 58% at 90% 100%, ${a}73, transparent 72%),` +
+      `radial-gradient(62% 58% at 4% 100%, ${a}73, transparent 72%),` +
+      `radial-gradient(58% 56% at 50% 46%, ${a}5e, transparent 70%),` +
       `#ffffff`
     );
   }
@@ -212,6 +218,7 @@ export const COLOR_THEME_OPTIONS: { key: ColorTheme; name: string; bg: string; a
   { key: "gradient_aurora",name: "Mesh Gradient",  bg: "#ffffff", accent: "#a855f7", note: "Smooth multi-color mesh · pick color" },
   { key: "sketch_notes",   name: "Sketch Notes",   bg: "#fdfcf7", accent: "#2563eb", note: "Hand-drawn doodle · crisp text" },
   { key: "cartoon_doodle", name: "Cartoon Doodle", bg: "#ffffff", accent: "#16a34a", note: "Illustrated cartoon · AI-drawn, may garble text" },
+  { key: "dev_poster",     name: "Dev Poster",     bg: "#ffffff", accent: "#4f46e5", note: "Dev cheat-sheet · navy header, color sections" },
 ];
 
 /** Accept + size hint for the "upload your own image" flow (mirrors backend limits). */

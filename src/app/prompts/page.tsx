@@ -186,6 +186,13 @@ const THEME_SVG_STYLE: Partial<Record<ColorTheme, string>> = {
 - Arrows/connectors are hand-drawn: gently curved quadratic Bézier <path> strokes (stroke-width 2.5, round caps, filter="url(#rough)") ending in a small drawn arrowhead made of 2 short lines.
 - Text: ink #1f2937 headings (font-weight 800), #374151 body, #6b7280 muted. The sketchy charm comes ENTIRELY from the shapes, borders, highlighters and doodles — the Arial lettering stays clean, upright and crisp.
 - Look: a developer's colorful hand-drawn sketchnote on paper — marker doodles, sticky-note cards, highlighter swashes, curvy arrows and little stars. Playful and friendly, yet structured, aligned and totally legible. Never messy, never overlapping.`,
+  dev_poster: `\
+- Background: clean white (#ffffff -> #f6f7fb -> #ffffff), maximum whitespace, NO blobs/glows/textures. Paint a full-width DEEP-NAVY HEADER BAND across the top (rounded rect, fill #0f1734, ~150px tall) holding the title in white + a short subtitle in #b8c0e0, with a small accent badge top-right. Separate sections with thin #e6e8f0 hairline rules and short UPPERCASE labels.
+- Section labels: small UPPERCASE kicker in the section accent color, each preceded by a COLORED NUMBER BADGE (30px rounded square, accent at 0.14 opacity, digit in the accent).
+- Card fills: #ffffff with 1px #e6e8f0 hairline border, rx=14, light feDropShadow (dy=4, stdDeviation=12, flood-opacity 0.07). NO glows. Code chips: rounded box, either light (#f4f6fb) or dark terminal (#1e1e2e with 3 traffic-light dots), snippet in monospace, never overflowing.
+- Accent palette (one per section): #4f46e5 (indigo), #ec4899 (pink), #10b981 (green), #8b5cf6 (violet). Navy #0f1734 for headings, header band and footer.
+- Text: #0f1734 headings (font-weight 800), #475569 body, #64748b muted. Footer: deep-navy bar with takeaway in white.
+- Look: a polished modern DEVELOPER CHEAT-SHEET / educational poster — crisp white canvas, navy header + footer bands, multi-color numbered sections, rounded hairline cards and monospace code chips. Clean, precise, never overlapping.`,
 };
 
 // Where to RUN the Step 4 prompt. SVG themes → Claude (it writes the SVG) + a
