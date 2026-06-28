@@ -1,13 +1,11 @@
 "use client";
 
 import * as React from "react";
-import { useTheme } from "next-themes";
-import { Moon, Sun, Monitor, Palette, Check, Layers } from "lucide-react";
+import { Palette, Check, Layers } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
@@ -39,46 +37,25 @@ const SURFACE_SWATCH: Record<Surface, { className: string; label: string }> = {
   plum: { className: "bg-[hsl(270_30%_16%)]", label: "Plum" },
 };
 
-const MODES = [
-  { value: "light", label: "Light", icon: Sun },
-  { value: "dark", label: "Dark", icon: Moon },
-  { value: "system", label: "System", icon: Monitor },
-] as const;
-
+/**
+ * Color customizer: accent color + dark-surface picker.
+ *
+ * Light/dark switching lives in the beUI circle <ThemeToggle> (Topbar), so this
+ * menu is intentionally color-only — no sun/moon, no light/dark/system options,
+ * which removes the duplicate sun/moon icon that used to sit next to the toggle.
+ */
 export function ThemeSwitcher() {
-  const { theme, setTheme } = useTheme();
   const { accent, setAccent } = useAccent();
   const { surface, setSurface } = useSurface();
-  const [mounted, setMounted] = React.useState(false);
-
-  React.useEffect(() => setMounted(true), []);
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="icon" aria-label="Customize theme">
-          <Sun className="h-4 w-4 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
-          <Moon className="absolute h-4 w-4 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
+        <Button variant="outline" size="icon" aria-label="Customize colors">
+          <Palette className="h-4 w-4" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
-        <DropdownMenuLabel>Appearance</DropdownMenuLabel>
-        {MODES.map((m) => (
-          <DropdownMenuItem
-            key={m.value}
-            onClick={() => setTheme(m.value)}
-            className="justify-between"
-          >
-            <span className="flex items-center gap-2">
-              <m.icon className="h-4 w-4" />
-              {m.label}
-            </span>
-            {mounted && theme === m.value && <Check className="h-4 w-4 text-primary" />}
-          </DropdownMenuItem>
-        ))}
-
-        <DropdownMenuSeparator />
-
         <DropdownMenuLabel className="flex items-center gap-2">
           <Palette className="h-3.5 w-3.5" />
           Accent color
@@ -126,9 +103,7 @@ export function ThemeSwitcher() {
                   surface === s && "ring-2 ring-ring"
                 )}
               >
-                {surface === s && (
-                  <Check className="h-3.5 w-3.5 text-white drop-shadow" />
-                )}
+                {surface === s && <Check className="h-3.5 w-3.5 text-white drop-shadow" />}
               </span>
               <span className="text-[10px] leading-none text-muted-foreground">
                 {SURFACE_SWATCH[s].label}
