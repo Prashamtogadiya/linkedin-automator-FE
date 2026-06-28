@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { ThemeSwitcher } from "@/components/theme/theme-switcher";
+import { ThemeToggle } from "@/components/motion/theme-toggle";
 import { Brand } from "./Brand";
 import { NavLinks } from "./NavLinks";
 import { LinkedInStatus } from "./LinkedInStatus";
@@ -75,6 +76,15 @@ export default function Topbar({ user, onLogout, onLinkLinkedIn }: TopbarProps) 
 
       <div className="ml-auto flex items-center gap-2">
         <CreditBadge />
+        {/* beUI circle theme toggle — quick light/dark flip with a View
+            Transition circular reveal. The ThemeSwitcher dropdown below stays
+            for system mode + accent/surface pickers (no functionality lost). */}
+        <ThemeToggle
+          variant="circle"
+          start="bottom-up"
+          className="h-10 w-10 rounded-md border border-input bg-background transition-colors hover:bg-accent hover:text-accent-foreground"
+          iconClassName="h-4 w-4"
+        />
         <ThemeSwitcher />
 
         <DropdownMenu>
