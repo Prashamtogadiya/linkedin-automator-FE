@@ -130,6 +130,32 @@ export const MESH_LAYOUTS: { key: MeshLayout; name: string; desc: string }[] = [
   { key: "mesh",    name: "Full Mesh", desc: "Pastel mesh blended across the whole page" },
 ];
 
+/**
+ * Font pairing presets for the image/carousel renderers. Mirrors
+ * linkb/src/constants/fonts.js. Each preset applies a heading family (titles,
+ * labels, numbers) + a body family (descriptions, bullets); code stays mono.
+ * headingCss/bodyCss are browser font stacks for the picker preview only.
+ */
+export type FontStyle = "classic" | "friendly" | "editorial" | "bold" | "tech";
+
+export const FONT_STYLE_OPTIONS: {
+  key: FontStyle;
+  name: string;
+  heading: string;
+  body: string;
+  headingCss: string;
+  bodyCss: string;
+  note: string;
+}[] = [
+  { key: "classic",   name: "Classic",   heading: "Inter",           body: "Inter",   headingCss: "'Inter', sans-serif",          bodyCss: "'Inter', sans-serif", note: "Clean modern sans — safe default" },
+  { key: "friendly",  name: "Friendly",  heading: "Poppins",         body: "Poppins", headingCss: "'Poppins', sans-serif",        bodyCss: "'Poppins', sans-serif", note: "Rounded, approachable geometric" },
+  { key: "editorial", name: "Editorial", heading: "Playfair Display",body: "Lora",    headingCss: "'Playfair Display', serif",    bodyCss: "'Lora', serif", note: "Elegant serif — magazine feel" },
+  { key: "bold",      name: "Bold",      heading: "Montserrat",      body: "Inter",   headingCss: "'Montserrat', sans-serif",     bodyCss: "'Inter', sans-serif", note: "Strong display headlines" },
+  { key: "tech",      name: "Tech",      heading: "Space Grotesk",   body: "Inter",   headingCss: "'Space Grotesk', sans-serif",  bodyCss: "'Inter', sans-serif", note: "Modern techy headings" },
+];
+
+export const DEFAULT_FONT_STYLE: FontStyle = "classic";
+
 /** CSS preview for a mesh layout swatch (approximates the renderer placement). */
 export function meshLayoutCss(layout: MeshLayout | string, preset?: GradientPreset | string | null): string {
   const g = gradientPreset(preset);
@@ -279,6 +305,7 @@ export interface RawPost {
   colorTheme?: ColorTheme;
   gradientPreset?: GradientPreset;
   meshLayout?: MeshLayout;
+  fontStyle?: FontStyle;
   brandHandle?: string | null;
   metrics?: PostMetrics;
   aiCostUsd?: number;
@@ -310,6 +337,7 @@ export interface Post {
   colorTheme: ColorTheme;
   gradientPreset: GradientPreset;
   meshLayout: MeshLayout;
+  fontStyle: FontStyle;
   brandHandle: string | null;
   metrics: PostMetrics | null;
   aiCostUsd: number;
@@ -379,6 +407,7 @@ export function normalisePost(raw: RawPost): Post {
     colorTheme: raw.colorTheme ?? "dark_tech",
     gradientPreset: raw.gradientPreset ?? "indigo",
     meshLayout: raw.meshLayout ?? "corners",
+    fontStyle: raw.fontStyle ?? "classic",
     brandHandle: raw.brandHandle ?? null,
     metrics: raw.metrics
       ? {
@@ -468,6 +497,7 @@ export interface GenerateBody {
   colorTheme?: ColorTheme;
   gradientPreset?: GradientPreset;
   meshLayout?: MeshLayout;
+  fontStyle?: FontStyle;
   brandHandle?: string;
   provider?: AiProvider;
 }
@@ -531,6 +561,7 @@ export async function createManualPost(body: {
   hashtags?: string[];
   colorTheme?: ColorTheme;
   gradientPreset?: GradientPreset;
+  fontStyle?: FontStyle;
   brandHandle?: string;
 }): Promise<Post> {
   const res = await api.post<ApiEnvelope<RawPost>>("/agent/manual", body);
@@ -568,13 +599,15 @@ export async function regenerateImage(
   colorTheme?: ColorTheme,
   brandHandle?: string | null,
   provider?: AiProvider,
-  gradientPreset?: GradientPreset
+  gradientPreset?: GradientPreset,
+  fontStyle?: FontStyle
 ): Promise<RegenerateImageResult> {
   const res = await api.post<ApiEnvelope<RegenerateImageResult>>(
     `/agent/${postId}/regenerate-image`,
     {
       ...(colorTheme ? { colorTheme } : {}),
       ...(gradientPreset ? { gradientPreset } : {}),
+      ...(fontStyle ? { fontStyle } : {}),
       ...(brandHandle !== undefined ? { brandHandle } : {}),
       ...(provider ? { provider } : {}),
     }
@@ -607,6 +640,7 @@ export async function generateImageVariants(
     count?: number;
     colorTheme?: ColorTheme;
     gradientPreset?: GradientPreset;
+    fontStyle?: FontStyle;
     brandHandle?: string | null;
     provider?: AiProvider;
   },
@@ -617,6 +651,7 @@ export async function generateImageVariants(
     ...(opts.count ? { count: opts.count } : {}),
     ...(opts.colorTheme ? { colorTheme: opts.colorTheme } : {}),
     ...(opts.gradientPreset ? { gradientPreset: opts.gradientPreset } : {}),
+    ...(opts.fontStyle ? { fontStyle: opts.fontStyle } : {}),
     ...(opts.brandHandle !== undefined ? { brandHandle: opts.brandHandle } : {}),
     ...(opts.provider ? { provider: opts.provider } : {}),
   });
@@ -762,6 +797,7 @@ export interface CarouselGenerateBody {
   colorTheme?: ColorTheme;
   gradientPreset?: GradientPreset;
   meshLayout?: MeshLayout;
+  fontStyle?: FontStyle;
   brandHandle?: string;
   brandHandleType?: "account" | "topic";
   provider?: AiProvider;
@@ -919,6 +955,7 @@ export interface AutopilotConfig {
   colorTheme: ColorTheme;
   gradientPreset: GradientPreset;
   meshLayout: MeshLayout;
+  fontStyle: FontStyle;
   brandHandle: string | null;
   postFormat: PostFormat;
   slideStyle: SlideStyle;

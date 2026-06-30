@@ -27,11 +27,13 @@ import {
   type Post,
   type ColorTheme,
   type GradientPreset,
+  type FontStyle,
   COLOR_THEME_OPTIONS,
   IMAGE_UPLOAD_ACCEPT,
   IMAGE_UPLOAD_HINT,
 } from "@/lib/api";
 import { GradientPicker } from "@/components/generate/GradientPicker";
+import { FontPicker } from "@/components/generate/FontPicker";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import LinkedInPreview from "./LinkedInPreview";
@@ -95,6 +97,7 @@ export default function PostReviewEditor({ draft, onDone, onDiscard }: PostRevie
   const [sameThemeCount, setSameThemeCount] = useState(3);
   const [selectedTheme, setSelectedTheme] = useState<ColorTheme>(draft.colorTheme ?? "dark_tech");
   const [gradientPreset, setGradientPreset] = useState<GradientPreset>(draft.gradientPreset ?? "indigo");
+  const [fontStyle, setFontStyle] = useState<FontStyle>(draft.fontStyle ?? "classic");
   const [brandHandle, setBrandHandle] = useState(draft.brandHandle ?? "");
   const [showThemePicker, setShowThemePicker] = useState(false);
   const [showPreview, setShowPreview] = useState(true);
@@ -145,6 +148,7 @@ export default function PostReviewEditor({ draft, onDone, onDiscard }: PostRevie
         draft.id,
         {
           ...opts,
+          fontStyle,
           brandHandle: brandHandle.trim() || null,
           provider: getAiProvider(),
         },
@@ -219,7 +223,8 @@ export default function PostReviewEditor({ draft, onDone, onDiscard }: PostRevie
         selectedTheme,
         brandHandle.trim() || null,
         getAiProvider(),
-        isGradientTheme(selectedTheme) ? gradientPreset : undefined
+        isGradientTheme(selectedTheme) ? gradientPreset : undefined,
+        fontStyle
       );
       setImageUrl(imageProxyUrl(result.imageGoogleDriveId));
       setImageFileId(result.imageGoogleDriveId);
@@ -460,6 +465,10 @@ export default function PostReviewEditor({ draft, onDone, onDiscard }: PostRevie
                   <GradientPicker value={gradientPreset} onChange={setGradientPreset} />
                 </div>
               )}
+              <div className="space-y-1.5 pt-1">
+                <p className="text-xs font-medium text-foreground">Font style</p>
+                <FontPicker value={fontStyle} onChange={setFontStyle} />
+              </div>
               <div className="space-y-1 pt-1">
                 <Label className="text-xs">
                   Corner handle <span className="text-muted-foreground">(optional)</span>
@@ -521,6 +530,11 @@ export default function PostReviewEditor({ draft, onDone, onDiscard }: PostRevie
                   <GradientPicker value={gradientPreset} onChange={setGradientPreset} />
                 </div>
               )}
+
+              <div className="space-y-1.5 pt-1">
+                <p className="text-xs font-medium text-foreground">Font style</p>
+                <FontPicker value={fontStyle} onChange={setFontStyle} />
+              </div>
 
               {variantThemes.length <= 1 && (
                 <div className="space-y-1 pt-1">

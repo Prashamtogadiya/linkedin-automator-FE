@@ -8,9 +8,10 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
-import type { GenerateBody, GenerateMode, ColorTheme, AiProvider } from "@/lib/api";
+import type { GenerateBody, GenerateMode, ColorTheme, AiProvider, FontStyle } from "@/lib/api";
 import { COLOR_THEME_OPTIONS, getAiProvider, setAiProvider, isGradientTheme, type GradientPreset } from "@/lib/api";
 import { GradientPicker } from "@/components/generate/GradientPicker";
+import { FontPicker } from "@/components/generate/FontPicker";
 import { Zap, FileText, Loader2, Sparkles, Image as ImageIcon, Ban, Upload, Cpu, Gem, Copy } from "lucide-react";
 
 const PROVIDER_OPTIONS: { key: AiProvider; label: string; sub: string; icon: React.ElementType }[] = [
@@ -51,6 +52,7 @@ export default function GenerateForm({
   const [imageMode, setImageMode] = useState<ImageMode>("none");
   const [colorTheme, setColorTheme] = useState<ColorTheme>("dark_tech");
   const [gradientPreset, setGradientPreset] = useState<GradientPreset>("indigo");
+  const [fontStyle, setFontStyle] = useState<FontStyle>("classic");
   const [brandHandle, setBrandHandle] = useState("");
   const [provider, setProvider] = useState<AiProvider>("free");
   const [variants, setVariants] = useState(1);
@@ -81,6 +83,7 @@ export default function GenerateForm({
       generateImage: wantsAi,
       colorTheme: wantsAi ? colorTheme : undefined,
       gradientPreset: wantsAi && isGradientTheme(colorTheme) ? gradientPreset : undefined,
+      fontStyle: wantsAi ? fontStyle : undefined,
       brandHandle: wantsAi && brandHandle.trim() ? brandHandle.trim() : undefined,
       provider,
     }, variants);
@@ -265,6 +268,11 @@ export default function GenerateForm({
                       <GradientPicker value={gradientPreset} onChange={setGradientPreset} />
                     </div>
                   )}
+
+                  <div className="space-y-1.5">
+                    <p className="text-xs text-muted-foreground">Font style</p>
+                    <FontPicker value={fontStyle} onChange={setFontStyle} />
+                  </div>
 
                   <div className="space-y-1">
                     <Label htmlFor="brand-handle" className="text-xs">

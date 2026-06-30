@@ -27,8 +27,10 @@ import {
   type PostFormat,
   type SlideStyle,
   type CaptionLength,
+  type FontStyle,
 } from "@/lib/api";
 import { GradientPicker } from "@/components/generate/GradientPicker";
+import { FontPicker } from "@/components/generate/FontPicker";
 import { MeshLayoutPicker } from "@/components/generate/MeshLayoutPicker";
 import { cn } from "@/lib/utils";
 import {
@@ -418,6 +420,13 @@ export default function AutopilotPage() {
                     />
                   </div>
                 )}
+                <div className="space-y-1.5 pt-1">
+                  <Label className="text-xs text-muted-foreground">Font style</Label>
+                  <FontPicker
+                    value={(cfg.fontStyle ?? "classic") as FontStyle}
+                    onChange={(f) => patch({ fontStyle: f })}
+                  />
+                </div>
               </div>
             )}
 

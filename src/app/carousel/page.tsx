@@ -32,9 +32,11 @@ import {
   type SlideStyle,
   type CaptionLength,
   type AiProvider,
+  type FontStyle,
 } from "@/lib/api";
 import { GradientPicker } from "@/components/generate/GradientPicker";
 import { MeshLayoutPicker } from "@/components/generate/MeshLayoutPicker";
+import { FontPicker } from "@/components/generate/FontPicker";
 import { cn } from "@/lib/utils";
 import {
   GalleryHorizontalEnd,
@@ -82,6 +84,7 @@ export default function CarouselPage() {
   const [colorTheme, setColorTheme] = React.useState<ColorTheme>("dark_tech");
   const [gradientPreset, setGradientPreset] = React.useState<GradientPreset>("indigo");
   const [meshLayout, setMeshLayout] = React.useState<MeshLayout>("corners");
+  const [fontStyle, setFontStyle] = React.useState<FontStyle>("classic");
   const [brandHandle, setBrandHandle] = React.useState("");
   // What the corner badge + "Follow …" CTA on the last slide shows:
   // "account" → the @handle the user typed; "topic" → "@<topic>".
@@ -132,6 +135,7 @@ export default function CarouselPage() {
     colorTheme,
     ...(isGradientTheme(colorTheme) ? { gradientPreset } : {}),
     ...(isMeshLayoutTheme(colorTheme) ? { meshLayout } : {}),
+    fontStyle,
     ...(effectiveHandle ? { brandHandle: effectiveHandle, brandHandleType: handleMode } : {}),
     provider,
   });
@@ -556,6 +560,10 @@ export default function CarouselPage() {
                   <MeshLayoutPicker value={meshLayout} preset={gradientPreset} onChange={setMeshLayout} />
                 </div>
               )}
+              <div className="space-y-1.5 pt-1">
+                <p className="text-xs text-muted-foreground">Font style</p>
+                <FontPicker value={fontStyle} onChange={setFontStyle} />
+              </div>
             </div>
 
             <Button onClick={handleGenerate} disabled={!canGenerate} className="w-full">
@@ -722,6 +730,10 @@ export default function CarouselPage() {
                   <MeshLayoutPicker value={meshLayout} preset={gradientPreset} onChange={setMeshLayout} />
                 </div>
               )}
+              <div className="space-y-1.5 pt-2">
+                <p className="text-xs text-muted-foreground">Font style</p>
+                <FontPicker value={fontStyle} onChange={setFontStyle} />
+              </div>
             </CardContent>
           </Card>
 
