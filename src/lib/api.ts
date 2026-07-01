@@ -1013,3 +1013,143 @@ export async function setStartingCredit(startingCreditUsd: number): Promise<Cred
   });
   return res.data.data;
 }
+
+// ---------------------------------------------------------------------------
+// F9 — Idea bank + recurring series
+// ---------------------------------------------------------------------------
+export type IdeaStatus = "active" | "used" | "archived";
+
+export interface Series {
+  id: string;
+  name: string;
+  description: string;
+  active: boolean;
+  /** Local weekdays (0=Sun … 6=Sat) this series' ideas are preferred by autopilot. */
+  daysOfWeek: number[];
+  color: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Idea {
+  id: string;
+  title: string;
+  notes: string;
+  /** Series id this idea belongs to, or null. */
+  series: string | null;
+  status: IdeaStatus;
+  priority: number;
+  postType: string | null;
+  origin: "user" | "trending";
+  usedCount: number;
+  lastUsedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface RawSeries {
+  _id: string;
+  name: string;
+  description?: string;
+  active: boolean;
+  daysOfWeek?: number[];
+  color?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface RawIdea {
+  _id: string;
+  title: string;
+  notes?: string;
+  series?: string | null;
+  status: IdeaStatus;
+  priority?: number;
+  postType?: string | null;
+  origin?: "user" | "trending";
+  usedCount?: number;
+  lastUsedAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+function normaliseSeries(raw: RawSeries): Series {
+  return {
+    id: raw._id,
+    name: raw.name,
+    description: raw.description ?? "",
+    active: raw.active,
+    daysOfWeek: raw.daysOfWeek ?? [],
+    color: raw.color ?? null,
+    createdAt: raw.createdAt,
+    updatedAt: raw.updatedAt,
+  };
+}
+
+function normaliseIdea(raw: RawIdea): Idea {
+  return {
+    id: raw._id,
+    title: raw.title,
+    notes: raw.notes ?? "",
+    series: raw.series ?? null,
+    status: raw.status,
+    priority: raw.priority ?? 0,
+    postType: raw.postType ?? null,
+    origin: raw.origin ?? "user",
+    usedCount: raw.usedCount ?? 0,
+    lastUsedAt: raw.lastUsedAt ?? null,
+    createdAt: raw.createdAt,
+    updatedAt: raw.updatedAt,
+  };
+}
+
+// --- Series CRUD ---
+export async function fetchSeries(): Promise<Series[]> {
+  const res = await api.get<ApiEnvelope<RawSeries[]>>("/ideas/series");
+  return res.data.data.map(normaliseSeries);
+}
+
+export async function createSeries(
+  body: Pick<Series, "name"> & Partial<Pick<Series, "description" | "active" | "daysOfWeek" | "color">>
+): Promise<Series> {
+  const res = await api.post<ApiEnvelope<RawSeries>>("/ideas/series", body);
+  return normaliseSeries(res.data.data);
+}
+
+export async function updateSeries(
+  id: string,
+  body: Partial<Pick<Series, "name" | "description" | "active" | "daysOfWeek" | "color">>
+): Promise<Series> {
+  const res = await api.patch<ApiEnvelope<RawSeries>>(`/ideas/series/${id}`, body);
+  return normaliseSeries(res.data.data);
+}
+
+export async function deleteSeries(id: string): Promise<void> {
+  await api.delete(`/ideas/series/${id}`);
+}
+
+// --- Idea CRUD ---
+export async function fetchIdeas(params?: { status?: IdeaStatus; series?: string }): Promise<Idea[]> {
+  const res = await api.get<ApiEnvelope<RawIdea[]>>("/ideas", { params });
+  return res.data.data.map(normaliseIdea);
+}
+
+export async function createIdea(
+  body: Pick<Idea, "title"> &
+    Partial<Pick<Idea, "notes" | "series" | "status" | "priority" | "postType" | "origin">>
+): Promise<Idea> {
+  const res = await api.post<ApiEnvelope<RawIdea>>("/ideas", body);
+  return normaliseIdea(res.data.data);
+}
+
+export async function updateIdea(
+  id: string,
+  body: Partial<Pick<Idea, "title" | "notes" | "series" | "status" | "priority" | "postType">>
+): Promise<Idea> {
+  const res = await api.patch<ApiEnvelope<RawIdea>>(`/ideas/${id}`, body);
+  return normaliseIdea(res.data.data);
+}
+
+export async function deleteIdea(id: string): Promise<void> {
+  await api.delete(`/ideas/${id}`);
+}

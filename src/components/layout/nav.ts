@@ -8,6 +8,7 @@ import {
   Bot,
   GalleryHorizontalEnd,
   Wand2,
+  Lightbulb,
   type LucideIcon,
 } from "lucide-react";
 
@@ -23,6 +24,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/carousel", label: "Carousel", icon: GalleryHorizontalEnd },
   { href: "/prompts", label: "Prompt Studio", icon: Wand2 },
   { href: "/autopilot", label: "Autopilot", icon: Bot },
+  { href: "/ideas", label: "Idea Bank", icon: Lightbulb },
   { href: "/calendar", label: "Calendar", icon: CalendarDays },
   { href: "/queue", label: "Queue", icon: CalendarClock },
   { href: "/history", label: "History", icon: History },
